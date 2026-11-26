@@ -91,15 +91,24 @@ if [ "${DEPLOY_FRONTEND:-0}" = "1" ]; then
     exit 1
   fi
 
-  echo "Publishing frontend to $FRONT_PUBLISH_DIR"
-  $SUDO rm -rf "$FRONT_PUBLISH_DIR.prev"
-  if [ -d "$FRONT_PUBLISH_DIR" ]; then
-    $SUDO cp -a "$FRONT_PUBLISH_DIR" "$FRONT_PUBLISH_DIR.prev"
+  # Use sudo only when the deploy user cannot write the web root itself
+  # (the parent dir is needed too, for the .prev rollback copy).
+  FRONT_PUBLISH_PARENT="$(dirname -- "$FRONT_PUBLISH_DIR")"
+  if [ -w "$FRONT_PUBLISH_PARENT" ] && { [ ! -e "$FRONT_PUBLISH_DIR" ] || [ -w "$FRONT_PUBLISH_DIR" ]; }; then
+    FRONT_SUDO=""
+  else
+    FRONT_SUDO="$SUDO"
   fi
-  $SUDO mkdir -p "$FRONT_PUBLISH_DIR"
-  $SUDO find "$FRONT_PUBLISH_DIR" -mindepth 1 -delete
-  $SUDO cp -R "$FRONT_DIR/dist/." "$FRONT_PUBLISH_DIR/"
-  $SUDO chmod -R a+rX "$FRONT_PUBLISH_DIR"
+
+  echo "Publishing frontend to $FRONT_PUBLISH_DIR"
+  $FRONT_SUDO rm -rf "$FRONT_PUBLISH_DIR.prev"
+  if [ -d "$FRONT_PUBLISH_DIR" ]; then
+    $FRONT_SUDO cp -a "$FRONT_PUBLISH_DIR" "$FRONT_PUBLISH_DIR.prev"
+  fi
+  $FRONT_SUDO mkdir -p "$FRONT_PUBLISH_DIR"
+  $FRONT_SUDO find "$FRONT_PUBLISH_DIR" -mindepth 1 -delete
+  $FRONT_SUDO cp -R "$FRONT_DIR/dist/." "$FRONT_PUBLISH_DIR/"
+  $FRONT_SUDO chmod -R a+rX "$FRONT_PUBLISH_DIR"
   echo "Frontend $FRONT_REV published (previous release: $FRONT_PUBLISH_DIR.prev)"
 else
   echo "Skipping frontend deploy (set DEPLOY_FRONTEND=1 to build and publish ossi2.0-front)"
