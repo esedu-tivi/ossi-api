@@ -29,22 +29,27 @@ router.get("/", async (req, res, next) => {
 
 router.get("/:id/competence_requirements", parseId, async (req: RequestWithId, res, next) => {
     try {
-        const qualificationCompetenceRequirements = await prisma.qualificationCompetenceRequirements.findMany({
-            where: {
-                qualificationUnitId: req.id
-            },
+        const groups = await prisma.qualificationCompetenceRequirements.findMany({
+            where: { qualificationUnitId: req.id },
+            orderBy: [{ orderIndex: "asc" }, { id: "asc" }],
             include: {
                 requirements: {
-                    select: {
-                        id: true,
-                        groupId: true,
-                        description: true
-                    }
+                    orderBy: { orderIndex: "asc" },
+                    include: { requirement: true }
                 }
             },
         })
 
-        res.json(qualificationCompetenceRequirements)
+        res.json(groups.map(group => ({
+            id: group.id,
+            title: group.title,
+            qualificationUnitId: group.qualificationUnitId,
+            requirements: group.requirements.map(({ requirement }) => ({
+                id: requirement.id,
+                groupId: group.id,
+                description: requirement.description
+            }))
+        })))
 
     } catch (error) {
         next(error)

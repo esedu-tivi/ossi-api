@@ -1,0 +1,6 @@
+{
+  "name": "ossi-legacy-import",
+  "private": true,
+  "type": "module",
+  "description": "Local tool for importing selected themes and projects from the old OSSI (MySQL dump) into OSSI 2."
+}

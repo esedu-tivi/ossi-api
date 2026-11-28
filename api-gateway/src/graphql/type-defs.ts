@@ -56,10 +56,21 @@ const newLocal = `#graphql
         mandatoryUnits: [QualificationUnit!]!
     }
 
+    "One ePerusteet peruste (a version of a qualification)."
     type Qualification {
         id: Int!
         name: String
-        #QualificationUnits: [QualificationUnit!]!
+        diaarinumero: String
+        "Koulutuskoodi, e.g. 341102. Same for every version of the qualification."
+        educationCode: String
+        validFrom: DateTime
+        validUntil: DateTime
+        "Students who started on this peruste may finish on it until this date."
+        transitionEndsAt: DateTime
+        "Tutkintonimikkeet of this peruste."
+        titles: [QualificationTitle!]!
+        "Vocational units of this peruste, with scope and isMandatory as defined in it."
+        units: [QualificationUnit!]!
     }
 
     type VocationalCompetenceRequirementDescription {
@@ -77,6 +88,10 @@ const newLocal = `#graphql
     type QualificationUnit {
         id: Int!
         name: String!
+        "Laajuus in osaamispisteet (osp). For a student's units, as defined in the student's peruste."
+        scope: Int
+        "Only in Qualification.units: mandatory for every student of the qualification."
+        isMandatory: Boolean
         competenceRequirementGroups: [VocationalCompetenceRequirementGroup!]!
         parts: [QualificationUnitPart!]!
     }
@@ -480,6 +495,12 @@ const newLocal = `#graphql
         message: String
     }
 
+    type UpdateStudyPlanResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+    }
+
     type CreatePartResponse {
         status: Int!
         success: Boolean!
@@ -499,6 +520,13 @@ const newLocal = `#graphql
         success: Boolean!
         message: String
         part: QualificationUnitPart
+    }
+
+    type DeletePartsResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        deletedCount: Int
     }
 
     type UpdateProjectResponse {
@@ -801,7 +829,10 @@ const newLocal = `#graphql
     }
 
     input StudentSetupInput {
-        qualificationId: ID!
+        "Deprecated: only the qualification of this peruste is used; the student always gets the peruste in force."
+        qualificationId: ID
+        "Koulutuskoodi, e.g. 341102. Defaults to the server's default qualification."
+        qualificationCode: String
         qualificationCompletion: QualificationCompletion!
     }
 
@@ -887,10 +918,20 @@ const newLocal = `#graphql
 
         login(idToken: String!): LoginResponse!
 
+        "Development only (NODE_ENV=development and DEV_LOGIN_ENABLED=true): log in with a made-up email without Microsoft."
+        devLogin(email: String!, firstName: String, lastName: String, groupName: String): LoginResponse!
+
         # this mutation can only be done once by a student, while a student's profile has not been set up
         # assigns TVP for the student automatically, if FullCompletion is chosen
         # after performing this mutation a new token should be generated
         setUpStudent(studentId: ID!, studentSetupInput: StudentSetupInput!): SetUpStudentResponse! @authenticatedAsStudent
+
+        "Teacher: set the tutkintonimike of a full-qualification student; its mandatory units replace the previous title's."
+        setStudentQualificationTitle(studentId: ID!, qualificationTitleId: ID!): UpdateStudyPlanResponse! @authenticatedAsTeacher
+        "Teacher: add a unit of the student's peruste to the student."
+        assignQualificationUnitToStudent(studentId: ID!, qualificationUnitId: ID!): UpdateStudyPlanResponse! @authenticatedAsTeacher
+        "Teacher: remove a unit from the student. Mandatory units of a full-qualification student cannot be removed."
+        unassignQualificationUnitFromStudent(studentId: ID!, qualificationUnitId: ID!): UpdateStudyPlanResponse! @authenticatedAsTeacher
 
         requestMagicLink(email: String!): MagicLinkRequestResponse! @authenticatedAsTeacher
         verifyMagicLink(id: ID!, token: String!): MagicLinkVerifyResponse!
@@ -899,6 +940,8 @@ const newLocal = `#graphql
         updateProject(id: ID!, project: UpdateProjectInput!): UpdateProjectResponse! @authenticatedAsTeacher
         createPart(part: CreatePartInput!): CreatePartResponse! @authenticatedAsTeacher
         updatePart(id: ID!, part: CreatePartInput!): UpdatePartResponse! @authenticatedAsTeacher
+        "Deletes themes and their links to projects. The projects are kept."
+        deleteParts(ids: [ID!]!): DeletePartsResponse! @authenticatedAsTeacher
         changeProjectStatus(id: ID!, status: ProjectStatus!, studentId: ID!, teacherComment: String): ChangeProjectStatusResponse! @authenticatedAsTeacher
         updatePartOrder(unitId: ID!, partOrder: [ID!]!): GenericResponse! @authenticatedAsTeacher
         createProjectTag(name: String!): CreateProjectTagResponse! @authenticatedAsTeacher

@@ -14,10 +14,19 @@ const me: Resolver<null, null> = async (_, __, context) => {
 }
 
 const amISetUp: Resolver<null, null> = async (_, __, context) => {
+    let isSetUp = Boolean(context.user.isSetUp);
+
+    // The JWT keeps isSetUp from login time. A student who has just finished the
+    // setup still has a token saying false, so check the current value.
+    if (!isSetUp && context.user.type === "STUDENT") {
+        const response = await context.dataSources.studentManagementAPI.getStudent(context.user.id);
+        isSetUp = Boolean(response?.student?.isSetUp);
+    }
+
     return {
         status: 200,
         success: true,
-        amISetUp: context.user.isSetUp
+        amISetUp: isSetUp
     };
 }
 

@@ -6,6 +6,7 @@ import { checkRequiredFields } from "../utils/checkRequiredFields.js";
 import { type RequestWithId } from "../types.js";
 import { HttpError } from "../classes/HttpError.js";
 import { checkIds, NeededType } from "../utils/checkIds.js";
+import { projectCompetenceRequirementsInclude, toCompetenceRequirements } from "../utils/competenceRequirements.js";
 
 const router = express();
 
@@ -30,19 +31,14 @@ router.get("/", async (req, res, next) => {
                         qualificationProjectTags: true
                     }
                 },
-                competenceRequirements: {
-                    select: {
-                        id: true,
-                        groupId: true,
-                        description: true,
-                    }
-                }
+                competenceRequirements: projectCompetenceRequirementsInclude
             }
         })
 
         const parsedProjects = projects.map(project => ({
             ...project,
             tags: project.tags.map(tag => ({ ...tag.qualificationProjectTags })),
+            competenceRequirements: toCompetenceRequirements(project.competenceRequirements),
         }))
 
         res.json({
@@ -74,7 +70,7 @@ router.get("/:id", parseId, async (req: RequestWithId, res, next) => {
                         qualificationProjectTags: true
                     }
                 },
-                competenceRequirements: true
+                competenceRequirements: projectCompetenceRequirementsInclude
             }
         })
 
@@ -82,7 +78,7 @@ router.get("/:id", parseId, async (req: RequestWithId, res, next) => {
             ...project,
             parts: project.parts.map(part => ({ ...part.qualificationUnitParts })),
             tags: project.tags.map(tag => ({ ...tag.qualificationProjectTags })),
-            competenceRequirements: project.competenceRequirements
+            competenceRequirements: toCompetenceRequirements(project.competenceRequirements)
         }
 
         res.json({
@@ -158,7 +154,7 @@ router.post("/", async (req, res, next) => {
                 throw new HttpError(400, "Unknown part ID.")
             }
 
-            if (competenceRequirementsCount !== project.competenceRequirements.length) {
+            if (competenceRequirementsCount !== new Set(project.competenceRequirements.map(Number)).size) {
                 throw new HttpError(400, "Unknown requirement ID.")
             }
 
@@ -174,7 +170,8 @@ router.post("/", async (req, res, next) => {
                     duration: Number(project.duration),
                     isActive: project.isActive,
                     competenceRequirements: {
-                        connect: project.competenceRequirements.map(id => ({ id: Number(id) }))
+                        create: [...new Set(project.competenceRequirements.map(Number))]
+                            .map(id => ({ qualificationCompetenceRequirementId: id }))
                     },
                     tags: {
                         create: project.tags.map(tagId => ({
@@ -214,7 +211,7 @@ router.post("/", async (req, res, next) => {
                             qualificationProjectTags: true
                         }
                     },
-                    competenceRequirements: true
+                    competenceRequirements: projectCompetenceRequirementsInclude
                 }
             })
             return returnedProject
@@ -224,7 +221,7 @@ router.post("/", async (req, res, next) => {
             ...createdProject,
             parts: createdProject.parts.map(part => ({ ...part.qualificationUnitParts })),
             tags: createdProject.tags.map(tag => ({ ...tag.qualificationProjectTags })),
-            competenceRequirements: createdProject.competenceRequirements.map(requirement => ({ ...requirement }))
+            competenceRequirements: toCompetenceRequirements(createdProject.competenceRequirements)
         }
 
 
@@ -280,6 +277,14 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
                 throw new HttpError(404, "Project not found.")
             }
 
+            const requirementIds = [...new Set(updatedProjectFields.competenceRequirements.map(Number))]
+            const knownRequirementsCount = await transaction.qualificationCompetenceRequirement.count({
+                where: { id: { in: requirementIds } }
+            })
+            if (knownRequirementsCount !== requirementIds.length) {
+                throw new HttpError(400, "Unknown requirement ID.")
+            }
+
             const projectRemovedFromParts = projectToUpdate.parts
                 .filter(part => !updatedProjectFields.includedInParts
                     .map(Number).includes(Number(part.qualificationUnitParts.id)))
@@ -317,7 +322,8 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
                         }))
                     },
                     competenceRequirements: {
-                        set: updatedProjectFields.competenceRequirements.map(id => ({ id: Number(id) }))
+                        deleteMany: {},
+                        create: requirementIds.map(id => ({ qualificationCompetenceRequirementId: id }))
                     }
                 }
             })
@@ -362,7 +368,7 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
                             qualificationProjectTags: true
                         }
                     },
-                    competenceRequirements: true
+                    competenceRequirements: projectCompetenceRequirementsInclude
                 }
             })
 
@@ -370,7 +376,7 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
                 ...updatedProject,
                 parts: updatedProject.parts.map(part => ({ ...part.qualificationUnitParts })),
                 tags: updatedProject.tags.map(tag => ({ ...tag.qualificationProjectTags })),
-                competenceRequirements: updatedProject.competenceRequirements
+                competenceRequirements: toCompetenceRequirements(updatedProject.competenceRequirements)
             }
         })
 

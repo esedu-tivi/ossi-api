@@ -19,6 +19,38 @@ class StudentManagementAPI extends RESTDataSource {
         );
     }
 
+    async getQualificationUnits(qualificationId) {
+        return this.get(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/${qualificationId}/units`,
+        );
+    }
+
+    async getQualificationTitles(qualificationId) {
+        return this.get(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/${qualificationId}/titles`,
+        );
+    }
+
+    async setStudentQualificationTitle(studentId, qualificationTitleId) {
+        return this.post(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/students/${studentId}/qualification_title`,
+            { body: { qualificationTitleId } }
+        );
+    }
+
+    async assignQualificationUnitToStudent(studentId, qualificationUnitId) {
+        return this.post(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/students/${studentId}/assigned_qualification_units`,
+            { body: { qualificationUnitId } }
+        );
+    }
+
+    async unassignQualificationUnitFromStudent(studentId, qualificationUnitId) {
+        return this.delete(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/students/${studentId}/assigned_qualification_units/${qualificationUnitId}`,
+        );
+    }
+
     async getMandatoryUnitsForTitle(id) {
         return this.get(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/titles/${id}/mandatory_units`,
@@ -102,6 +134,13 @@ class StudentManagementAPI extends RESTDataSource {
         return this.post(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + "/qualification/parts",
             { body: part }
+        );
+    }
+
+    async deleteParts(ids) {
+        return this.post(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/parts/delete`,
+            { body: { ids } }
         );
     }
 

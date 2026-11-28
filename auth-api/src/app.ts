@@ -1,6 +1,7 @@
 import express from "express";
 import { AuthRouter } from "./routes/auth-router.js";
 import { MagicLinkRouter } from "./routes/magicLink-router.js";
+import { DevLoginRouter, isDevLoginEnabled } from "./routes/devLogin-router.js";
 
 interface AppOptions {
     readinessCheck?: () => Promise<boolean>;
@@ -27,6 +28,10 @@ export const createApp = (options: AppOptions = {}) => {
         }
     });
 
+    if (isDevLoginEnabled()) {
+        console.warn("[dev-login] DEV LOGIN ENABLED: anyone can log in with any @esedu.fi / @esedulainen.fi email. Development only.");
+        app.use("/login/dev", DevLoginRouter);
+    }
     app.use("/login", AuthRouter);
     app.use("/auth/magic-link", MagicLinkRouter);
 

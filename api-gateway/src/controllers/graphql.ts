@@ -23,6 +23,7 @@ import { QualificationProject } from "../graphql/resolvers/project.js";
 import { Query } from "../graphql/resolvers/query.js";
 import { Student, StudentResolver } from "../graphql/resolvers/student.js";
 import { QualificationTitle } from "../graphql/resolvers/title.js";
+import { Qualification } from "../graphql/resolvers/qualification.js";
 import { QualificationUnit } from "../graphql/resolvers/unit.js";
 import { User } from "../graphql/resolvers/user.js";
 import { dateTimeScalar } from "../graphql/scalars/datetime.js";
@@ -53,6 +54,7 @@ const resolvers = {
         ...Workplace.Mutation,
         ...Internship.Mutation,
     },
+    Qualification,
     QualificationTitle,
     QualificationUnitPart,
     QualificationProject,

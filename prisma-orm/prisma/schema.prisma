@@ -28,20 +28,38 @@ model AssignedProjectsForStudent {
 }
 
 model AssignedQualificationUnitsForStudent {
-  studentId           Int                @id @map("student_id")
-  qualificationUnitId Int?               @map("qualification_unit_id")
-  qualificationUnits  QualificationUnit? @relation(fields: [qualificationUnitId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "assigned_qualification_units_for_stu_qualification_unit_id_fkey")
-  students            Student            @relation(fields: [studentId], references: [userId], onDelete: NoAction, onUpdate: NoAction)
+  studentId           Int               @map("student_id")
+  qualificationUnitId Int               @map("qualification_unit_id")
+  qualificationUnits  QualificationUnit @relation(fields: [qualificationUnitId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "assigned_qualification_units_for_stu_qualification_unit_id_fkey")
+  students            Student           @relation(fields: [studentId], references: [userId], onDelete: NoAction, onUpdate: NoAction)
 
+  @@id([studentId, qualificationUnitId])
   @@map("assigned_qualification_units_for_students")
 }
 
+// Osaamiset (ammattitaitovaatimukset) that doing a project develops.
 model CompetenceRequirementsInProject {
-  qualificationProjectId               Int @map("qualification_project_id")
-  qualificationCompetenceRequirementId Int @map("qualification_competence_requirement_id")
+  qualificationProjectId               Int                                @map("qualification_project_id")
+  qualificationCompetenceRequirementId Int                                @map("qualification_competence_requirement_id")
+  qualificationProject                 QualificationProject               @relation(fields: [qualificationProjectId], references: [id], onDelete: Cascade)
+  qualificationCompetenceRequirement   QualificationCompetenceRequirement @relation(fields: [qualificationCompetenceRequirementId], references: [id], onDelete: Cascade)
 
   @@id([qualificationProjectId, qualificationCompetenceRequirementId])
+  @@index([qualificationCompetenceRequirementId])
   @@map("competence_requirements_in_projects")
+}
+
+// Place of an osaaminen in an osaamisryhmä, in ePerusteet order.
+model CompetenceRequirementInGroup {
+  groupId       Int                                 @map("group_id")
+  requirementId Int                                 @map("requirement_id")
+  orderIndex    Int                                 @default(0) @map("order_index")
+  group         QualificationCompetenceRequirements @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  requirement   QualificationCompetenceRequirement  @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, requirementId])
+  @@index([requirementId])
+  @@map("competence_requirements_in_groups")
 }
 
 model JobSupervisor {
@@ -65,24 +83,30 @@ model MandatoryQualificationUnitsForTitle {
   @@map("mandatory_qualification_units_for_title")
 }
 
+// Osaaminen (ammattitaitovaatimus). The id is the ePerusteet koodi id; the same
+// osaaminen can appear in several units (e.g. in old and new versions of a unit),
+// so it is linked to its groups and projects through join tables.
 model QualificationCompetenceRequirement {
-  id                                  Int                                  @id @map("eperuste_id")
-  groupId                             Int?                                 @map("group_id")
-  description                         String?                              @db.VarChar(1024)
-  qualificationProject                QualificationProject?                @relation(fields: [qualificationProjectId], references: [id])
-  qualificationProjectId              Int?
-  qualificationCompetenceRequirements QualificationCompetenceRequirements? @relation(fields: [groupId], references: [id])
+  id          Int                               @id @map("eperuste_id")
+  description String?                           @db.VarChar(1024)
+  groups      CompetenceRequirementInGroup[]
+  projects    CompetenceRequirementsInProject[]
 
   @@map("qualification_competence_requirement")
 }
 
+// Osaamisryhmä (ammattitaitovaatimusten kohdealue) of one unit. ePerusteet reuses
+// the group id between units, so it is unique only together with the unit.
 model QualificationCompetenceRequirements {
-  id                  Int                                  @id @map("eperuste_id")
-  title               String?                              @db.VarChar(128)
-  qualificationUnitId Int?                                 @map("qualification_unit_id")
-  qualificationUnits  QualificationUnit?                   @relation(fields: [qualificationUnitId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "qualification_competence_requirement_qualification_unit_id_fkey")
-  requirements        QualificationCompetenceRequirement[]
+  id                  Int                            @id @default(autoincrement())
+  ePerusteetId        Int                            @map("eperuste_id")
+  title               String?                        @db.VarChar(128)
+  qualificationUnitId Int                            @map("qualification_unit_id")
+  orderIndex          Int                            @default(0) @map("order_index")
+  qualificationUnits  QualificationUnit              @relation(fields: [qualificationUnitId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "qualification_competence_requirement_qualification_unit_id_fkey")
+  requirements        CompetenceRequirementInGroup[]
 
+  @@unique([qualificationUnitId, ePerusteetId])
   @@map("qualification_competence_requirements")
 }
 
@@ -98,14 +122,14 @@ model QualificationProjectTag {
 model QualificationProject {
   id                          Int                                  @id @default(autoincrement())
   name                        String?                              @db.VarChar(128)
-  description                 String?                              @db.VarChar(1024)
-  materials                   String?                              @db.VarChar(1024)
+  description                 String?
+  materials                   String?
   duration                    Int?
   isActive                    Boolean?                             @map("is_active")
   assignedProjectsForStudents AssignedProjectsForStudent[]
   parts                       QualificationProjectsPartsRelation[]
   tags                        QualificationProjectsTagsRelation[]
-  competenceRequirements      QualificationCompetenceRequirement[]
+  competenceRequirements      CompetenceRequirementsInProject[]
   teachers                    Teacher[]
 
   @@map("qualification_projects")
@@ -157,6 +181,8 @@ model QualificationUnitPart {
 
 model QualificationUnit {
   id                                    Int                                    @id @map("eperuste_id")
+  // Peruste the unit was first imported from. A unit can belong to several
+  // perusteet (versions share units); use `qualifications` for that.
   qualificationId                       Int?                                   @map("qualification_id")
   name                                  String?                                @db.VarChar(128)
   scope                                 Int?
@@ -166,16 +192,45 @@ model QualificationUnit {
   qualificationUnitParts                QualificationUnitPart[]
   internships                           Internship[]
   teachingTeacher                       Teacher[]
+  qualifications                        QualificationUnitInQualification[]
 
   @@map("qualification_units")
 }
 
+// One row per ePerusteet peruste (a specific version of a qualification).
 model Qualification {
-  id                  Int                  @id @map("eperuste_id")
-  name                String?              @db.VarChar(128)
-  qualificationTitles QualificationTitle[]
+  id                    Int                                @id @map("eperuste_id")
+  name                  String?                            @db.VarChar(128)
+  diaarinumero          String?                            @db.VarChar(64)
+  // Koulutuskoodi, e.g. "341102". Stays the same across peruste versions.
+  educationCode         String?                            @map("education_code") @db.VarChar(16)
+  validFrom             DateTime?                          @map("valid_from") @db.Timestamptz(6)
+  validUntil            DateTime?                          @map("valid_until") @db.Timestamptz(6)
+  // Students who started on this peruste may finish on it until this date.
+  transitionEndsAt      DateTime?                          @map("transition_ends_at") @db.Timestamptz(6)
+  // ePerusteet "julkaistu" timestamp of the imported version, used to skip unchanged perusteet.
+  ePerusteetPublishedAt DateTime?                          @map("eperusteet_published_at") @db.Timestamptz(6)
+  syncedAt              DateTime?                          @map("synced_at") @db.Timestamptz(6)
+  qualificationTitles   QualificationTitle[]
+  units                 QualificationUnitInQualification[]
 
+  @@index([educationCode])
   @@map("qualifications")
+}
+
+// Units of a peruste. Scope (osaamispisteet) and mandatoriness are peruste-specific.
+model QualificationUnitInQualification {
+  qualificationId     Int               @map("qualification_id")
+  qualificationUnitId Int               @map("qualification_unit_id")
+  scope               Int?
+  // Mandatory for every student of the qualification (not only for one tutkintonimike).
+  isMandatory         Boolean           @default(false) @map("is_mandatory")
+  qualification       Qualification     @relation(fields: [qualificationId], references: [id], onDelete: Cascade)
+  qualificationUnit   QualificationUnit @relation(fields: [qualificationUnitId], references: [id], onDelete: Cascade)
+
+  @@id([qualificationId, qualificationUnitId])
+  @@index([qualificationUnitId])
+  @@map("qualification_units_in_qualifications")
 }
 
 model WorktimeEntries {
@@ -191,14 +246,14 @@ model WorktimeEntries {
 }
 
 model Student {
-  userId                                Int                                   @id @map("user_id")
-  group                                 StudentGroup?                         @relation(fields: [studentGroupId], references: [id])
-  qualificationTitleId                  Int?                                  @map("qualification_title_id")
-  qualificationId                       Int?                                  @map("qualification_id")
-  qualificationCompletion               enumStudentsQualificationCompletion?  @map("qualification_completion")
-  assignedQualificationUnitsForStudents AssignedQualificationUnitsForStudent?
+  userId                                Int                                    @id @map("user_id")
+  group                                 StudentGroup?                          @relation(fields: [studentGroupId], references: [id])
+  qualificationTitleId                  Int?                                   @map("qualification_title_id")
+  qualificationId                       Int?                                   @map("qualification_id")
+  qualificationCompletion               enumStudentsQualificationCompletion?   @map("qualification_completion")
+  assignedQualificationUnitsForStudents AssignedQualificationUnitsForStudent[]
   assignedProjectsForStudent            AssignedProjectsForStudent[]
-  users                                 User                                  @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users                                 User                                   @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   supervisedStudentsByJobSupervisors    SupervisedStudentsByJobSupervisor[]
   studentGroupId                        Int?
   internships                           Internship[]

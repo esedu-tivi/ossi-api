@@ -1,0 +1,65 @@
+# Vanhan OSSI:n teemojen ja projektien tuonti
+
+Paikallinen työkalu, jolla valitaan vanhan OSSI:n (MySQL) teemoja ja projekteja ja tuodaan ne OSSI 2:een.
+Työkalu lukee vanhan OSSI:n SQL-vedoksen suoraan, joten MySQL-palvelinta ei tarvita.
+
+## Käyttö
+
+```bash
+cd ossi-api
+npm run legacy-import -- --dump ~/Downloads/ossi_db.sql
+```
+
+Avaa http://localhost:5180. Sivun yläreunassa näkyy kohdetietokanta.
+
+Tuonti tehdään kahdessa vaiheessa omilla välilehdillään:
+
+Käsitteet: vanhan OSSI:n **teemapäivä** (esim. "TVP1 - Tietoteknisen ympäristön käyttö") on OSSI 2:n **teema**,
+eli tutkinnon osan alla oleva kokonaisuus. Vanhan OSSI:n "teema" taas on ammattitaitovaatimuksen alaotsikko
+(esim. "Opiskelija ohjelmoi"); ne ja niiden osaamiset tulevat OSSI 2:een ePerusteista, joten niitä ei tuoda.
+
+**1. Teemat** (vanhat teemapäivät)
+1. Valitse vanha peruste (esim. Tieto- ja viestintätekniikka TiVi). Tutkinnon osaan liittymättömät
+   teemapäivät löytyvät valinnasta "Ilman tutkinnon osaa".
+2. Tarkista jokaisen vanhan tutkinnon osan kohde OSSI 2:ssa. Työkalu ehdottaa saman nimistä ePerusteiden
+   tutkinnon osaa uusimmasta perusteesta; valitse "Ei tuoda", jos osaa ei haluta.
+3. Valitse tuotavat teemat, esikatsele ja tuo. Kuvaus ja materiaalit tulevat mukana; järjestys tutkinnon
+   osan sisällä tulee tunnuksen numerosta (TVP0, TVP1 …).
+
+**2. Projektit**
+1. Välilehdellä näkyvät vain teemat, jotka on jo tuotu OSSI 2:een.
+2. Valitse teeman alle liitettävät projektit. Ehdolla ovat saman vanhan tutkinnon osan projektit
+   ryhmiteltynä vanhojen ammattitaitovaatimusotsikoiden mukaan (vanhassa OSSI:ssa projekteja ei ollut
+   liitetty teemapäiviin). "Näytä kaikki projektit" näyttää myös muiden tutkinnon osien projektit.
+3. Esikatsele ja tuo. Projektit luodaan ja liitetään teemoihin; teemoja ei tässä vaiheessa luoda.
+
+Molemmat tuonnit tallentuvat yhdessä transaktiossa: joko kaikki tai ei mitään. Jo tuodut teemat ja projektit
+näkyvät merkittyinä, eikä niitä voi valita uudelleen. Valinnat muistetaan selaimessa, joten tuonnin voi tehdä
+osissa. Jo olemassa olevaa teemaa (sama nimi samassa tutkinnon osassa) tai projektia (sama nimi) ei luoda
+toiseen kertaan; projekti vain liitetään uuteen teemaan.
+
+## Kohdetietokanta
+
+Oletuksena paikallinen kehityskanta (`postgresql://postgres:postgres@localhost:5432/postgres`, `npm run dev`).
+Muuhun kantaan tuodaan antamalla `DATABASE_URL`:
+
+```bash
+DATABASE_URL=postgresql://... npm run legacy-import -- --dump ossi_db.sql
+```
+
+Tuo ensin paikalliseen kantaan ja tarkista tulos OSSI 2:ssa ennen tuotantoa. Kohdekannassa pitää olla
+tutkinnot ePerusteista (student-management-api tuo ne käynnistyessään).
+
+## Mitä tuodaan
+
+| Vanha OSSI | OSSI 2 |
+|---|---|
+| `teemapaivat` | teema (`qualification_unit_parts`) valittuun tutkinnon osaan: aihe, kuvaus (HTML), materiaali, järjestys |
+| `projektit` | projekti (`qualification_projects`): nimi, kuvaus (HTML) ja sen perään vanhat osaamiset, materiaalit, aktiivisuus, kesto (`prj_max_aika`, päiviä) |
+| valinta työkalussa | projektin liitos teemaan |
+
+Ei tuoda: vanhat ammattitaitovaatimusotsikot ja osaamiset (`teema`, `osaaminen`; tulevat ePerusteista),
+teemapäivien toteutuskerrat ja ilmoittautumiset (`teemapaiva_ilmotus`), liitetiedostot (esikatselu listaa ne),
+projektin taso ja tekijä sekä mitään käyttäjä-, opiskelija- tai suoritustietoja. Vedoksesta luetaan vain
+sisältötaulut (`ops_perusteet`, `tutkinnonosa`, `teemapaivat`, `teemapaiva_liitteet`, `teema`, `teos`,
+`osaaminen`, `prjos`, `projektit`, `projekti_liitteet`).

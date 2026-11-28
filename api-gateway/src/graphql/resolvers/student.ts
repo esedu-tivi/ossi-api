@@ -5,7 +5,9 @@ const studyingQualification: Resolver<{ id: number }, null> = async (parent, _, 
 }
 
 const studyingQualificationTitle: Resolver<{ id: number }, null> = async (parent, _, context) => {
-    return await context.dataSources.studentManagementAPI.getStudentStudyingQualificationTitle(parent.id);
+    const title = await context.dataSources.studentManagementAPI.getStudentStudyingQualificationTitle(parent.id);
+    // No title chosen yet: the API answers with an empty body, which must be null here.
+    return title?.id != null ? title : null;
 }
 
 const assignedQualificationUnits: Resolver<{ id: number }, null> = async (parent, _, context) => {
