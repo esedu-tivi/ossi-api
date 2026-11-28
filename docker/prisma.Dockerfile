@@ -32,6 +32,8 @@ COPY --chown=node:node --from=prune ${workdir}/prisma/migrations ./prisma/migrat
 COPY --chown=node:node --from=prune ${workdir}/dist ./dist
 COPY --chown=node:node --from=prune ${workdir}/package*.json ./
 COPY --chown=node:node --from=prune ${workdir}/dist/prisma.config.js ./
+# prisma.config.js imports ./validate-env.js
+COPY --chown=node:node --from=prune ${workdir}/dist/validate-env.js ./
 RUN mkdir generated && chown node:node generated
 
 # Switch to the non-root user
