@@ -96,6 +96,14 @@ const removeUnitFromOtherQualification = async (parent, args, context, info) => 
     return await context.dataSources.studentManagementAPI.removeUnitFromOtherQualification(args.id);
 }
 
+const importLegacyThemeDays = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.importLegacyThemeDays(args.unitId, args.themeDayIds);
+}
+
+const importLegacyProjects = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.importLegacyProjects(args.partId, args.projectIds);
+}
+
 const updatePartOrder = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.updatePartOrder(args.unitId, { partOrder: args.partOrder });
 }
@@ -214,6 +222,8 @@ export const Mutation = {
     deleteLocalQualificationUnit,
     addUnitsFromOtherQualification,
     removeUnitFromOtherQualification,
+    importLegacyThemeDays,
+    importLegacyProjects,
     updatePartOrder,
     createProjectTag,
     createProjectTags,

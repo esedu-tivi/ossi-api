@@ -13,6 +13,7 @@ import { TitlesRouter } from './handlers/titles-router.js';
 import { WorkplaceRouter } from './handlers/workplace-router.js';
 import { InternshipRouter } from './handlers/internship-router.js';
 import { JobSupervisorRouter } from './handlers/job-supervisor-router.js';
+import { LegacyOssiRouter } from './handlers/legacy-ossi-router.js';
 
 const app = express();
 
@@ -32,6 +33,7 @@ app.use("/qualification", QualificationRouter);
 app.use("/workplace", WorkplaceRouter)
 app.use("/internship", InternshipRouter)
 app.use("/jobSupervisor", JobSupervisorRouter)
+app.use("/legacy-ossi", LegacyOssiRouter)
 
 app.use(errorHandler);
 

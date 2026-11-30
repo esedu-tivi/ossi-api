@@ -591,6 +591,72 @@ const newLocal = `#graphql
         competenceRequirementGroups: [EPerusteetCompetenceGroup!]!
     }
 
+    "An old OSSI theme day (teemapäivä) offered for import into an OSSI 2 unit."
+    type LegacyThemeDay {
+        id: Int!
+        name: String!
+        "Old unit has the same name as the OSSI 2 unit."
+        suggested: Boolean!
+        legacyUnitName: String
+        legacyCurriculumName: String
+        excerpt: String!
+        hasMaterials: Boolean!
+        attachments: Int!
+        "Theme with the same name already in the OSSI 2 unit."
+        existingPartId: Int
+    }
+
+    type LegacyThemeDaysResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        themeDays: [LegacyThemeDay!]
+    }
+
+    "An old OSSI project offered for import into an OSSI 2 theme."
+    type LegacyProject {
+        id: Int!
+        name: String!
+        active: Boolean!
+        maxDays: Int
+        excerpt: String!
+        hasMaterials: Boolean!
+        attachments: Int!
+        "Old skills (osaamiset)."
+        skills: [String!]!
+        legacyUnitNames: [String!]!
+        "The project belongs to an old unit with the same name as the theme's unit."
+        suggested: Boolean!
+        "Project with the same name already in OSSI 2; it is linked, not created again."
+        existingProjectId: Int
+        "Already in this theme."
+        alreadyLinked: Boolean!
+    }
+
+    type LegacyProjectsResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        projects: [LegacyProject!]
+    }
+
+    type ImportLegacyThemeDaysResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        createdThemes: Int
+        skippedThemes: Int
+    }
+
+    type ImportLegacyProjectsResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        createdProjects: Int
+        linkedProjects: Int
+        competenceLinks: Int
+    }
+
     type AddUnitsFromOtherQualificationResponse {
         status: Int!
         success: Boolean!
@@ -1009,6 +1075,12 @@ const newLocal = `#graphql
         ePerusteetQualifications: [EPerusteetQualification!]! @authenticatedAsTeacher
         "Teacher: units of a peruste in ePerusteet with their osaamiset."
         ePerusteetUnits(perusteId: ID!): [EPerusteetUnit!]! @authenticatedAsTeacher
+        "Teacher: is the import from the old OSSI in use (transition period)."
+        legacyOssiEnabled: Boolean! @authenticatedAsTeacher
+        "Teacher: old OSSI theme days for an OSSI 2 unit. fresh: fetch from the old OSSI now."
+        legacyThemeDays(unitId: ID!, fresh: Boolean): LegacyThemeDaysResponse! @authenticatedAsTeacher
+        "Teacher: old OSSI projects for an OSSI 2 theme. fresh: fetch from the old OSSI now."
+        legacyProjects(partId: ID!, fresh: Boolean): LegacyProjectsResponse! @authenticatedAsTeacher
         units: UnitsResponse! @authenticated
         parts: PartsResponse! @authenticated
         part(id: ID!): PartResponse! @authenticated
@@ -1079,6 +1151,10 @@ const newLocal = `#graphql
         addUnitsFromOtherQualification(perusteId: ID!, unitIds: [ID!]!, qualificationIds: [ID!]!): AddUnitsFromOtherQualificationResponse! @authenticatedAsTeacher
         "Teacher: remove a unit added from another qualification from OSSI perusteet (not while in use)."
         removeUnitFromOtherQualification(id: ID!): LocalQualificationUnitResponse! @authenticatedAsTeacher
+        "Teacher: import old OSSI theme days as themes of an OSSI 2 unit."
+        importLegacyThemeDays(unitId: ID!, themeDayIds: [ID!]!): ImportLegacyThemeDaysResponse! @authenticatedAsTeacher
+        "Teacher: import old OSSI projects into an OSSI 2 theme (existing projects with the same name are only linked)."
+        importLegacyProjects(partId: ID!, projectIds: [ID!]!): ImportLegacyProjectsResponse! @authenticatedAsTeacher
         changeProjectStatus(id: ID!, status: ProjectStatus!, studentId: ID!, teacherComment: String): ChangeProjectStatusResponse! @authenticatedAsTeacher
         updatePartOrder(unitId: ID!, partOrder: [ID!]!): GenericResponse! @authenticatedAsTeacher
         createProjectTag(name: String!): CreateProjectTagResponse! @authenticatedAsTeacher

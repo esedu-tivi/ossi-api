@@ -175,6 +175,19 @@ const ePerusteetUnits: Resolver<null, { perusteId: string }> = async (_, args, c
     return await context.dataSources.studentManagementAPI.getEPerusteetUnits(args.perusteId);
 }
 
+const legacyOssiEnabled = async (_, __, context) => {
+    const response = await context.dataSources.studentManagementAPI.getLegacyOssiStatus();
+    return response?.enabled === true;
+}
+
+const legacyThemeDays: Resolver<null, { unitId: string, fresh?: boolean }> = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getLegacyThemeDays(args.unitId, args.fresh);
+}
+
+const legacyProjects: Resolver<null, { partId: string, fresh?: boolean }> = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getLegacyProjects(args.partId, args.fresh);
+}
+
 const teachingQualificationUnits: Resolver<null, { teacherId: number }> = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.getTeachingQualificationUnits(args.teacherId);
 }
@@ -204,4 +217,7 @@ export const Query = {
     qualificationUnit,
     ePerusteetQualifications,
     ePerusteetUnits,
+    legacyOssiEnabled,
+    legacyThemeDays,
+    legacyProjects,
 }
