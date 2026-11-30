@@ -1,12 +1,15 @@
 // Local tool for choosing which themes and projects of the old OSSI to import into OSSI 2.
 //
+//   OSSI2_API_TOKEN=... npm run legacy-import -- --url https://ossi.esedu.fi/api/sisalto [--port 5180]
 //   npm run legacy-import -- --dump ~/Downloads/ossi_db.sql [--port 5180]
 //
+// The old OSSI's content comes from its content API (--url, key in OSSI2_API_TOKEN)
+// or from a mysqldump file (--dump).
 // Writes to the database in DATABASE_URL (default: local dev database). Listens on
 // 127.0.0.1 only. See README.md.
 
 import { readFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 
@@ -16,10 +19,16 @@ function arg(name: string): string | undefined {
 }
 
 const dumpPath = arg("dump");
+const apiUrl = arg("url");
 const port = Number(arg("port") ?? 5180);
 
-if (!dumpPath) {
-    console.error("Usage: npm run legacy-import -- --dump <old OSSI mysqldump .sql> [--port 5180]");
+if (!dumpPath === !apiUrl) {
+    console.error("Usage: OSSI2_API_TOKEN=<key> npm run legacy-import -- --url <old OSSI>/api/sisalto [--port 5180]");
+    console.error("   or: npm run legacy-import -- --dump <old OSSI mysqldump .sql> [--port 5180]");
+    process.exit(1);
+}
+if (apiUrl && !process.env.OSSI2_API_TOKEN) {
+    console.error("Set OSSI2_API_TOKEN to the old OSSI's content API key.");
     process.exit(1);
 }
 
@@ -31,11 +40,33 @@ const databaseLabel = (() => {
 })();
 
 const { loadLegacyData, cleanText } = await import("./legacy.js");
+const { sourceLabel } = await import("./source.js");
 const { NO_UNIT, applyCompetenceMapping, buildPlan, loadCompetenceMapping, loadExisting, loadTargets, runImport, suggestTargets } = await import("./importer.js");
 
-console.log(`Reading ${dumpPath} ...`);
-const data = await loadLegacyData(dumpPath);
-console.log(`Old OSSI: ${data.units.length} units, ${data.themeDays.length} theme days, ${data.projects.size} projects.`);
+const source = apiUrl
+    ? { kind: "api" as const, url: apiUrl, token: process.env.OSSI2_API_TOKEN! }
+    : { kind: "dump" as const, path: dumpPath! };
+
+let data!: Awaited<ReturnType<typeof loadLegacyData>>;
+let loadedAt = new Date();
+let loading: Promise<void> | null = null;
+
+/** (Re)reads the old OSSI. Concurrent calls share one read. */
+function loadData() {
+    loading ??= (async () => {
+        try {
+            console.log(`Reading ${sourceLabel(source)} ...`);
+            data = await loadLegacyData(source);
+            loadedAt = new Date();
+            console.log(`Old OSSI: ${data.units.length} units, ${data.themeDays.length} theme days, ${data.projects.size} projects.`);
+        } finally {
+            loading = null;
+        }
+    })();
+    return loading;
+}
+
+await loadData();
 
 const excerpt = (html: string) => {
     const text = cleanText(html);
@@ -55,7 +86,9 @@ app.get("/api/data", async (_req, res, next) => {
         const [targets, existing, competences] = await Promise.all([loadTargets(), loadExisting(), loadCompetenceMapping(data)]);
         const suggestions = suggestTargets(data, targets);
         res.json({
-            dump: basename(dumpPath),
+            source: sourceLabel(source),
+            sourceKind: source.kind,
+            loadedAt,
             database: databaseLabel,
             noUnitKey: NO_UNIT,
             curricula: data.curricula,
@@ -68,6 +101,16 @@ app.get("/api/data", async (_req, res, next) => {
             existing,
             competences,
         });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// Fetches the old OSSI's content again, e.g. after new projects were added there.
+app.post("/api/refresh", async (_req, res, next) => {
+    try {
+        await loadData();
+        res.json({ themeDays: data.themeDays.length, projects: data.projects.size });
     } catch (error) {
         next(error);
     }

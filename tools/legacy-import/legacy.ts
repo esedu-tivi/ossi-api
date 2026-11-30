@@ -1,4 +1,4 @@
-// The old OSSI's content model, read from its MySQL dump.
+// The old OSSI's content model, read from its MySQL dump or content API (source.ts).
 //
 //   tutkinnonosa → teemapaivat               theme days: the parts a unit is split into
 //                                            (e.g. "TVP1 - Tietoteknisen ympäristön käyttö")
@@ -10,7 +10,8 @@
 //
 // Only these content tables are read; users, students and their work are never touched.
 
-import { readTables, type Record_ } from "./dump.js";
+import { type Record_ } from "./dump.js";
+import { readSourceTables, type LegacySource } from "./source.js";
 
 export interface LegacyCurriculum { id: number; name: string; diaarinumero: string | null; educationCode: string | null }
 export interface LegacyUnit { id: number; curriculumId: number; code: string | null; name: string; osp: number; ePerusteetCode: string | null }
@@ -55,6 +56,7 @@ export interface LegacyData {
     projects: Map<number, LegacyProject>;
 }
 
+/** Tables read. The old OSSI's api/Sisalto.php returns the same tables and columns. */
 const TABLES = [
     "ops_perusteet", "tutkinnonosa", "teemapaivat", "teemapaiva_liitteet",
     "teema", "teos", "osaaminen", "prjos", "projektit", "projekti_liitteet",
@@ -85,8 +87,8 @@ const countBy = (rows: Record_[], key: string) => {
     return counts;
 };
 
-export async function loadLegacyData(dumpPath: string): Promise<LegacyData> {
-    const t = await readTables(dumpPath, TABLES);
+export async function loadLegacyData(source: LegacySource): Promise<LegacyData> {
+    const t = await readSourceTables(source, TABLES);
 
     const curricula = t.ops_perusteet.map((r: Record_) => ({
         id: num(r.ops_id)!,

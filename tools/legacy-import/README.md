@@ -1,16 +1,30 @@
 # Vanhan OSSI:n teemojen ja projektien tuonti
 
-Paikallinen työkalu, jolla valitaan vanhan OSSI:n (MySQL) teemoja ja projekteja ja tuodaan ne OSSI 2:een.
-Työkalu lukee vanhan OSSI:n SQL-vedoksen suoraan, joten MySQL-palvelinta ei tarvita.
+Paikallinen työkalu, jolla valitaan vanhan OSSI:n teemoja ja projekteja ja tuodaan ne OSSI 2:een.
+Vanhan OSSI:n sisältö haetaan sen sisältörajapinnasta tai luetaan SQL-vedoksesta.
 
 ## Käyttö
 
+Vanhan OSSI:n sisältörajapinnasta (siirtymäkauden aikana):
+
 ```bash
 cd ossi-api
+export OSSI2_API_TOKEN=...   # sama avain kuin vanhan OSSI:n palvelimen .env-tiedostossa
+npm run legacy-import -- --url https://ossi.esedu.fi/api/sisalto
+```
+
+Rajapinta on vanhan OSSI:n repossa (`app/controllers/api/Sisalto.php`, käyttöönotto `docs/yllapito.md`).
+Se palauttaa vain alla luetellut sisältötaulut. Kun vanhaan OSSI:in on lisätty teemoja tai projekteja,
+paina sivun yläreunan **Hae uudelleen**; työkalua ei tarvitse käynnistää uudelleen.
+
+SQL-vedoksesta (MySQL-palvelinta ei tarvita):
+
+```bash
 npm run legacy-import -- --dump ~/Downloads/ossi_db.sql
 ```
 
-Avaa http://localhost:5180. Sivun yläreunassa näkyy kohdetietokanta.
+Avaa http://localhost:5180. Sivun yläreunassa näkyy lähde ja kohdetietokanta. Muu kuin paikallinen
+kehityskanta (`localhost:5432`) näkyy punaisena.
 
 Tuonti tehdään kolmessa vaiheessa omilla välilehdillään:
 
@@ -57,8 +71,21 @@ Oletuksena paikallinen kehityskanta (`postgresql://postgres:postgres@localhost:5
 Muuhun kantaan tuodaan antamalla `DATABASE_URL`:
 
 ```bash
-DATABASE_URL=postgresql://... npm run legacy-import -- --dump ossi_db.sql
+DATABASE_URL='postgresql://...' npm run legacy-import -- --url https://ossi.esedu.fi/api/sisalto
 ```
+
+OSSI 2:n palvelimen kanta ei näy kontin ulkopuolelle, joten sinne tuodaan SSH-tunnelin kautta:
+
+```bash
+# palvelimella: kantakontin osoite
+sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' ossi-api-prod-db-1
+# omalla koneella, omaan terminaaliin
+ssh -N -L 15432:<kontin osoite>:5432 it-admin@ossi2.esedu.fi
+# salasana: POSTGRES_PASSWORD palvelimen /srv/ossi2/ossi-api/.env-tiedostosta (oletus postgres)
+DATABASE_URL='postgresql://postgres:<salasana>@localhost:15432/postgres' npm run legacy-import -- --url https://ossi.esedu.fi/api/sisalto
+```
+
+Ota palvelimen kannasta varmuuskopio ennen tuontia (ks. `ossi2.0-front/docs/deploy.md`).
 
 Tuo ensin paikalliseen kantaan ja tarkista tulos OSSI 2:ssa ennen tuotantoa. Kohdekannassa pitää olla
 tutkinnot ePerusteista (student-management-api tuo ne käynnistyessään).
@@ -74,6 +101,6 @@ tutkinnot ePerusteista (student-management-api tuo ne käynnistyessään).
 
 Ei tuoda: vanhat ammattitaitovaatimusotsikot ja osaamiset sellaisinaan (`teema`, `osaaminen`; tulevat ePerusteista, vaiheessa 3 vain kohdistetaan),
 teemapäivien toteutuskerrat ja ilmoittautumiset (`teemapaiva_ilmotus`), liitetiedostot (esikatselu listaa ne),
-projektin taso ja tekijä sekä mitään käyttäjä-, opiskelija- tai suoritustietoja. Vedoksesta luetaan vain
+projektin taso ja tekijä sekä mitään käyttäjä-, opiskelija- tai suoritustietoja. Vedoksesta ja rajapinnasta luetaan vain
 sisältötaulut (`ops_perusteet`, `tutkinnonosa`, `teemapaivat`, `teemapaiva_liitteet`, `teema`, `teos`,
 `osaaminen`, `prjos`, `projektit`, `projekti_liitteet`).
