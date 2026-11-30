@@ -171,6 +171,34 @@ class StudentManagementAPI extends RESTDataSource {
         return this.delete(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/borrowed/${id}`);
     }
 
+    async getLegacyOssiStatus() {
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/legacy-ossi/status`);
+    }
+
+    async getLegacyThemeDays(unitId, fresh) {
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/legacy-ossi/theme-days`, {
+            params: { unitId: String(unitId), ...(fresh ? { fresh: "1" } : {}) },
+        });
+    }
+
+    async getLegacyProjects(partId, fresh) {
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/legacy-ossi/projects`, {
+            params: { partId: String(partId), ...(fresh ? { fresh: "1" } : {}) },
+        });
+    }
+
+    async importLegacyThemeDays(unitId, themeDayIds) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/legacy-ossi/theme-days`, {
+            body: { unitId, themeDayIds },
+        });
+    }
+
+    async importLegacyProjects(partId, projectIds) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/legacy-ossi/projects`, {
+            body: { partId, projectIds },
+        });
+    }
+
     async getQualificationUnit(id) {
         return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/${id}`);
     }

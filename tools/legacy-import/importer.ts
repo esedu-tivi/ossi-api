@@ -7,7 +7,8 @@
 // project with the same name, is reused (and only linked).
 
 import prisma from "prisma-orm";
-import { cleanText, type LegacyData, type LegacyProject, type LegacyThemeDay } from "./legacy.js";
+import { type LegacyData, type LegacyProject, type LegacyThemeDay } from "./legacy.js";
+import { byThemeOrder, normalize, similarity, SIMILAR, withSkills } from "../../student-management-api/src/legacy-ossi/matching.js";
 
 /** unitTargets key for theme days that are not attached to any legacy unit. */
 export const NO_UNIT = "0";
@@ -41,8 +42,6 @@ export interface ExistingContent {
     parts: { id: number; unitId: number | null; name: string }[];
     projects: { id: number; name: string; partIds: number[] }[];
 }
-
-const normalize = (value: string | null | undefined) => cleanText(value ?? null).toLocaleLowerCase("fi");
 
 /** OSSI 2 qualifications (perusteet) and their units, newest peruste first. */
 export async function loadTargets(): Promise<TargetQualification[]> {
@@ -87,18 +86,6 @@ export function suggestTargets(data: LegacyData, targets: TargetQualification[])
     }
     return Object.fromEntries(data.units.map(unit => [unit.id, byName.get(normalize(unit.name)) ?? null]));
 }
-
-/** Old OSSI skills (osaamiset) appended to a project description as a list. */
-function withSkills(html: string, skills: string[]) {
-    if (skills.length === 0) return html;
-    const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const list = `<h3>Osaamiset (vanha OSSI)</h3>\n<ul>${skills.map(s => `<li>${escape(s)}</li>`).join("")}</ul>`;
-    return html.trim() ? `${html}\n${list}` : list;
-}
-
-/** Order within a unit: by the number in the code (TVP0, TVP1 …), then by name. */
-const byThemeOrder = (a: LegacyThemeDay, b: LegacyThemeDay) =>
-    (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) || a.name.localeCompare(b.name, "fi");
 
 export interface PlanTheme {
     legacyThemeDayId: number;
@@ -291,15 +278,6 @@ export interface CompetenceMappingData {
     ignoredSkills: number;
     projects: { id: number; name: string; skillKeys: string[]; linkedCompetenceIds: number[] }[];
     units: CompetenceUnit[];
-}
-
-/** Share of common words (first 5 letters, so "ratkoa" ≈ "ratkoo"); 1 = same words. */
-const SIMILAR = 0.6;
-function similarity(a: string, b: string) {
-    const stems = (text: string) => new Set(text.split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2).map(w => w.slice(0, 5)));
-    const A = stems(a), B = stems(b);
-    const common = [...A].filter(w => B.has(w)).length;
-    return common / Math.max(1, A.size + B.size - common);
 }
 
 /** Imported projects (OSSI 2 projects named like an old project) with their old skills. */
