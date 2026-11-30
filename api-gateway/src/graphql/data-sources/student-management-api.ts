@@ -19,6 +19,50 @@ class StudentManagementAPI extends RESTDataSource {
         );
     }
 
+    async getQualifications() {
+        return await this.get(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification`,
+        );
+    }
+
+    async getQualification(id) {
+        return await this.get(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/${id}`,
+        );
+    }
+
+    async getQualificationUnits(qualificationId) {
+        return this.get(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/${qualificationId}/units`,
+        );
+    }
+
+    async getQualificationTitles(qualificationId) {
+        return this.get(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/${qualificationId}/titles`,
+        );
+    }
+
+    async setStudentQualificationTitle(studentId, qualificationTitleId) {
+        return this.post(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/students/${studentId}/qualification_title`,
+            { body: { qualificationTitleId } }
+        );
+    }
+
+    async assignQualificationUnitToStudent(studentId, qualificationUnitId) {
+        return this.post(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/students/${studentId}/assigned_qualification_units`,
+            { body: { qualificationUnitId } }
+        );
+    }
+
+    async unassignQualificationUnitFromStudent(studentId, qualificationUnitId) {
+        return this.delete(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/students/${studentId}/assigned_qualification_units/${qualificationUnitId}`,
+        );
+    }
+
     async getMandatoryUnitsForTitle(id) {
         return this.get(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/titles/${id}/mandatory_units`,
@@ -102,6 +146,58 @@ class StudentManagementAPI extends RESTDataSource {
         return this.post(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + "/qualification/parts",
             { body: part }
+        );
+    }
+
+    async syncQualifications() {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/sync`);
+    }
+
+    async getEPerusteetQualifications() {
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/eperusteet`);
+    }
+
+    async getEPerusteetUnits(perusteId) {
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/eperusteet/${perusteId}/units`);
+    }
+
+    async addUnitsFromOtherQualification(perusteId, unitIds, qualificationIds) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/borrowed`, {
+            body: { perusteId, unitIds, qualificationIds }
+        });
+    }
+
+    async removeUnitFromOtherQualification(id) {
+        return this.delete(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/borrowed/${id}`);
+    }
+
+    async getQualificationUnit(id) {
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/${id}`);
+    }
+
+    async createLocalQualificationUnit(unit) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/local`, { body: unit });
+    }
+
+    async updateLocalQualificationUnit(id, unit) {
+        return this.put(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/local/${id}`, { body: unit });
+    }
+
+    async deleteLocalQualificationUnit(id) {
+        return this.delete(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/local/${id}`);
+    }
+
+    async setQualificationUnitActive(id, isActive) {
+        return this.put(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/${id}/active`,
+            { body: { isActive } }
+        );
+    }
+
+    async deleteParts(ids) {
+        return this.post(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/parts/delete`,
+            { body: { ids } }
         );
     }
 

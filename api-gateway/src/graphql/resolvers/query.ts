@@ -14,10 +14,19 @@ const me: Resolver<null, null> = async (_, __, context) => {
 }
 
 const amISetUp: Resolver<null, null> = async (_, __, context) => {
+    let isSetUp = Boolean(context.user.isSetUp);
+
+    // The JWT keeps isSetUp from login time. A student who has just finished the
+    // setup still has a token saying false, so check the current value.
+    if (!isSetUp && context.user.type === "STUDENT") {
+        const response = await context.dataSources.studentManagementAPI.getStudent(context.user.id);
+        isSetUp = Boolean(response?.student?.isSetUp);
+    }
+
     return {
         status: 200,
         success: true,
-        amISetUp: context.user.isSetUp
+        amISetUp: isSetUp
     };
 }
 
@@ -146,6 +155,26 @@ const assignedTags: Resolver<null, { teacherId: number }> = async (_, args, cont
     return await context.dataSources.studentManagementAPI.getAssignedTags(args.teacherId);
 }
 
+const qualifications: Resolver<null, null> = async (_, __, context) => {
+    return await context.dataSources.studentManagementAPI.getQualifications();
+}
+
+const qualification: Resolver<null, { id: string }> = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getQualification(args.id);
+}
+
+const qualificationUnit: Resolver<null, { id: string }> = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getQualificationUnit(args.id);
+}
+
+const ePerusteetQualifications: Resolver<null, null> = async (_, __, context) => {
+    return await context.dataSources.studentManagementAPI.getEPerusteetQualifications();
+}
+
+const ePerusteetUnits: Resolver<null, { perusteId: string }> = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getEPerusteetUnits(args.perusteId);
+}
+
 const teachingQualificationUnits: Resolver<null, { teacherId: number }> = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.getTeachingQualificationUnits(args.teacherId);
 }
@@ -169,5 +198,10 @@ export const Query = {
     assignedTeachingProjects,
     assignedStudentGroups,
     assignedTags,
-    teachingQualificationUnits
+    teachingQualificationUnits,
+    qualifications,
+    qualification,
+    qualificationUnit,
+    ePerusteetQualifications,
+    ePerusteetUnits,
 }

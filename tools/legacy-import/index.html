@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vanhan OSSI:n tuonti</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1d2329; --muted: #66707a; --line: #dde1e6;
+    --accent: #c2410c; --accent-soft: #fff1e6; --ok: #166534; --ok-soft: #e7f6ec; --warn: #92400e; --warn-soft: #fef3c7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 16px 24px 0; background: var(--card); border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0 0 4px; font-size: 20px; }
+  .meta { color: var(--muted); font-size: 13px; display: flex; gap: 16px; flex-wrap: wrap; }
+  .db { font-weight: 600; color: var(--ok); }
+  .db.remote { color: #fff; background: #b91c1c; padding: 0 8px; border-radius: 4px; }
+  .tabs { display: flex; gap: 4px; margin-top: 12px; }
+  .tab { border: 0; background: none; font: inherit; padding: 10px 16px; cursor: pointer; border-bottom: 3px solid transparent; color: var(--muted); }
+  .tab[aria-selected="true"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+  .tab .n { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .intro { padding: 12px 24px 0; color: var(--muted); max-width: 900px; margin: 0; }
+  .toolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; padding: 12px 24px; }
+  .toolbar select, .toolbar input[type=search] { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; }
+  .toolbar input[type=search] { min-width: 260px; max-width: 100%; }
+  .toolbar label { max-width: 100%; }
+  .toolbar select { max-width: 100%; }
+  main { padding: 0 24px 120px; display: grid; gap: 12px; }
+  .unit { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .unit-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line); align-items: center; background: #fbfbfc; }
+  .unit-name { font-weight: 600; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .target { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  .target select { max-width: 420px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  .target.missing select { border-color: var(--accent); background: var(--accent-soft); }
+  .row { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 8px 16px; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row.done summary { color: var(--muted); }
+  .row details summary { cursor: pointer; }
+  .unit-foot { padding: 6px 16px 10px; border-top: 1px solid var(--line); }
+  button.link { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; font-size: 13px; padding: 2px 0; }
+  details.theme { border-top: 1px solid var(--line); }
+  details.theme:first-child { border-top: 0; }
+  details.theme > summary { display: flex; gap: 10px; align-items: center; padding: 10px 16px; cursor: pointer; list-style: none; }
+  details.theme > summary::-webkit-details-marker { display: none; }
+  details.theme > summary::before { content: "▸"; color: var(--muted); width: 12px; }
+  details.theme[open] > summary::before { content: "▾"; }
+  details.theme > summary .name { flex: 1; font-weight: 500; }
+  .projects { padding: 0 16px 10px 38px; }
+  .area { margin: 10px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .project { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; padding: 5px 0; border-top: 1px dashed var(--line); }
+  .project details summary { cursor: pointer; }
+  .excerpt { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #eef0f3; color: var(--muted); margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
+  .badge.code { background: #e8eefc; color: #1e3a8a; margin: 0 6px 0 0; font-weight: 600; }
+  .badge.off { background: var(--warn-soft); color: var(--warn); }
+  .badge.att { background: var(--accent-soft); color: var(--accent); }
+  .badge.done { background: var(--ok-soft); color: var(--ok); }
+  footer { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--line); padding: 12px 24px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  footer .summary { flex: 1; }
+  .btn { padding: 8px 16px; border-radius: 6px; border: 1px solid var(--line); background: #fff; font: inherit; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  dialog { border: 0; border-radius: 12px; padding: 0; width: min(860px, 94vw); max-height: 88vh; }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  .dlg-body { padding: 20px 24px; overflow: auto; max-height: calc(88vh - 70px); }
+  .dlg-foot { padding: 12px 24px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; }
+  .stats { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 16px; }
+  .stat { background: var(--bg); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  .plan-theme { margin: 0 0 12px; }
+  .plan-theme ul { margin: 4px 0 0; padding-left: 20px; }
+  .tag-new { color: var(--ok); font-weight: 600; }
+  .tag-old { color: var(--muted); }
+  .notice { background: var(--warn-soft); color: var(--warn); padding: 8px 12px; border-radius: 8px; margin: 8px 0; font-size: 13px; }
+  .ok { background: var(--ok-soft); color: var(--ok); padding: 10px 12px; border-radius: 8px; }
+  .error { background: #fee2e2; color: #991b1b; padding: 10px 12px; border-radius: 8px; }
+  .skill-body { padding: 8px 16px 12px; }
+  .chosen { margin: 0 0 8px; padding-left: 20px; }
+  .chosen li { margin: 2px 0; }
+  .pick { margin-top: 8px; }
+  .pick > summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+  .pick-unit { margin: 10px 0 4px; font-weight: 600; }
+  .pick-group { margin: 6px 0 2px; font-size: 13px; color: var(--muted); }
+  .pick-row { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; padding: 3px 0 3px 8px; font-size: 14px; }
+  .actions { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 6px; }
+  .empty { color: var(--muted); padding: 32px; text-align: center; background: var(--card); border: 1px dashed var(--line); border-radius: 10px; }
+  @media (max-width: 640px) { header, .intro, .toolbar, main, footer { padding-left: 16px; padding-right: 16px; } .projects { padding-left: 24px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Vanhan OSSI:n teemojen ja projektien tuonti</h1>
+  <div class="meta">
+    <span>Lähde: <strong id="dump">…</strong></span>
+    <span>Kohde: <span id="db" class="db">…</span></span>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-themes" aria-selected="true">1. Teemat <span class="n" id="n-themes"></span></button>
+    <button class="tab" role="tab" id="tab-projects" aria-selected="false">2. Projektit <span class="n" id="n-projects"></span></button>
+    <button class="tab" role="tab" id="tab-competences" aria-selected="false">3. Osaamiset <span class="n" id="n-competences"></span></button>
+  </nav>
+</header>
+
+<p class="intro" id="intro"></p>
+
+<div class="toolbar">
+  <label id="curriculumLabel">Vanha peruste
+    <select id="curriculum"></select>
+  </label>
+  <input id="search" type="search" placeholder="Hae">
+  <label id="inactiveLabel" hidden><input id="showInactive" type="checkbox"> Näytä myös passiiviset projektit</label>
+  <label id="allLabel" hidden><input id="showAll" type="checkbox"> Näytä kaikki projektit, ei vain saman tutkinnon osan</label>
+</div>
+
+<main id="list"><p class="empty">Ladataan…</p></main>
+
+<footer>
+  <span class="summary" id="summary"></span>
+  <button class="btn" id="clear">Tyhjennä valinnat</button>
+  <button class="btn primary" id="preview" disabled>Esikatsele tuonti</button>
+</footer>
+
+<dialog id="dialog">
+  <div class="dlg-body" id="dlgBody"></div>
+  <div class="dlg-foot">
+    <button class="btn" id="dlgClose">Sulje</button>
+    <button class="btn primary" id="dlgImport">Tuo OSSI 2:een</button>
+  </div>
+</dialog>
+
+<script>
+// Terms: old OSSI "teemapäivä" = OSSI 2 "teema" (a part of a tutkinnon osa, e.g. TVP1).
+// Old OSSI "teema" = ammattitaitovaatimuksen alaotsikko; shown only to group projects.
+// All text from the old database is inserted with textContent (never as HTML).
+const h = (tag, props = {}, ...children) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'open' || k === 'checked' || k === 'disabled' || k === 'hidden') el[k] = !!v;
+    else if (v !== undefined && v !== null && v !== false) el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c));
+  return el;
+};
+const $ = id => document.getElementById(id);
+// Same as the server's normalize(): compares names regardless of case, tags and extra spaces.
+const norm = s => (s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/ /g, ' ').replace(/&amp;/g, '&')
+  .replace(/\s+/g, ' ').trim().toLocaleLowerCase('fi');
+const NONE = 'none'; // curriculum filter value for theme days without a unit
+
+let data;
+const state = { tab: 'themes', themes: new Set(), projects: new Set(), unitTargets: {}, skillMap: {} };
+const INTRO = {
+  themes: 'Vaihe 1: vanhan OSSI:n teemapäivät (esim. TVP0–TVP5) tuodaan OSSI 2:n teemoiksi. Valitse jokaiselle vanhalle ' +
+          'tutkinnon osalle kohdeosa OSSI 2:ssa ja tuotavat teemat. Kuvaus ja materiaalit tulevat mukana, järjestys tunnuksen numerosta.',
+  projects: 'Vaihe 2: tässä näkyvät jo tuodut teemat. Valitse kunkin teeman alle liitettävät projektit. Ehdolla ovat saman vanhan ' +
+            'tutkinnon osan projektit, ryhmiteltynä vanhan OSSI:n ammattitaitovaatimusotsikoiden mukaan. ' +
+            'Sama projekti luodaan vain kerran, vaikka se liitettäisiin useaan teemaan.',
+  competences: 'Vaihe 3: tuotujen projektien vanhat osaamiset liitetään ePerusteiden osaamisiin (ammattitaitovaatimuksiin), ' +
+               'kun teksti on sama tai lähes sama. Liitos tehdään kaikkiin projekteihin, joissa vanha osaaminen on. ' +
+               'Vanhat osaamiset, joita ei löydy nykyisistä ePerusteista, ohitetaan. Valintaa voi tarvittaessa muuttaa.',
+};
+
+// ---------- state ----------
+const storageKey = () => `ossi-legacy-import-v2:${data.dump}`;
+function save() {
+  try {
+    localStorage.setItem(storageKey(), JSON.stringify({ tab: state.tab, themes: [...state.themes], projects: [...state.projects], unitTargets: state.unitTargets, skillMap: state.skillMap }));
+  } catch { /* storage unavailable: selections just aren't remembered */ }
+}
+function restore() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey()) || 'null');
+    if (!saved) return;
+    state.tab = ['projects', 'competences'].includes(saved.tab) ? saved.tab : 'themes';
+    state.themes = new Set(saved.themes);
+    state.projects = new Set(saved.projects);
+    Object.assign(state.unitTargets, saved.unitTargets);
+    if (saved.skillMap && typeof saved.skillMap === 'object') state.skillMap = saved.skillMap;
+  } catch { /* ignore */ }
+}
+
+// ---------- lookups ----------
+let daysByUnit, areasById, existingPartIndex, existingProjectsByName, targetNames, unitsById;
+const unitKey = unitId => unitId == null ? data.noUnitKey : String(unitId);
+function index() {
+  unitsById = new Map(data.units.map(u => [u.id, u]));
+  daysByUnit = new Map();
+  for (const d of data.themeDays) daysByUnit.set(unitKey(d.unitId), [...(daysByUnit.get(unitKey(d.unitId)) || []), d]);
+  for (const list of daysByUnit.values()) list.sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.name.localeCompare(b.name, 'fi'));
+  areasById = new Map(data.areas.map(a => [a.id, a]));
+  existingPartIndex = new Map(data.existing.parts.map(p => [`${p.unitId}|${norm(p.name)}`, p.id]));
+  existingProjectsByName = new Map(data.existing.projects.map(p => [norm(p.name), p]));
+  targetNames = new Map(data.targets.flatMap(q => q.units.map(u => [u.id, u.name])));
+}
+/** OSSI 2 theme (part) id of a legacy theme day, if it has been imported into the chosen target unit. */
+const importedPartId = day => {
+  const target = state.unitTargets[unitKey(day.unitId)];
+  return target ? existingPartIndex.get(`${target}|${norm(day.name)}`) ?? null : null;
+};
+const projectLinked = (partId, project) => !!existingProjectsByName.get(norm(project.name))?.partIds.includes(partId);
+const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('fi-FI', { timeZone: 'Europe/Helsinki' }) : '';
+const matches = (text, q) => !q || norm(text).includes(q);
+const visibleUnits = () => {
+  const value = $('curriculum').value;
+  if (value === NONE) return daysByUnit.has(data.noUnitKey) ? [{ id: null, name: 'Teemapäivät ilman tutkinnon osaa', osp: null }] : [];
+  return data.units.filter(u => u.curriculumId === Number(value) && daysByUnit.has(String(u.id)));
+};
+
+// ---------- rendering ----------
+function targetSelect(key) {
+  const select = h('select', { onchange: e => { state.unitTargets[key] = e.target.value ? Number(e.target.value) : null; save(); render(); } },
+    h('option', { value: '' }, '— Ei tuoda —'));
+  for (const q of data.targets) {
+    const group = h('optgroup', { label: `${q.name} (${q.diaarinumero || q.id}${q.validFrom ? ', ' + fmtDate(q.validFrom) + ' alkaen' : ''})` });
+    for (const u of q.units) group.append(h('option', { value: u.id, selected: state.unitTargets[key] === u.id }, `${u.name}${u.scope ? ` (${u.scope} osp)` : ''}`));
+    select.append(group);
+  }
+  return select;
+}
+
+function unitHeader(unit, right) {
+  return h('div', { class: 'unit-head' },
+    h('div', {},
+      h('div', { class: 'unit-name' }, unit.name),
+      h('div', { class: 'sub' }, [unit.code, unit.osp != null && `${unit.osp} osp`, unit.ePerusteetCode && `ePerusteet-koodi ${unit.ePerusteetCode}`].filter(Boolean).join(' · '))),
+    right);
+}
+
+function renderThemes(list, units, q) {
+  for (const unit of units) {
+    const key = unitKey(unit.id);
+    const days = daysByUnit.get(key).filter(d => matches(d.name, q));
+    if (!days.length) continue;
+    const target = state.unitTargets[key] ?? null;
+    const selectable = days.filter(d => !importedPartId(d));
+    const anySelected = days.some(d => state.themes.has(d.id));
+
+    const rows = h('div', {});
+    for (const day of days) {
+      const done = !!importedPartId(day);
+      rows.append(h('div', { class: `row${done ? ' done' : ''}` },
+        h('input', { type: 'checkbox', checked: done || state.themes.has(day.id), disabled: done || !target, 'aria-label': day.name, onchange: e => {
+          e.target.checked ? state.themes.add(day.id) : state.themes.delete(day.id); save(); render();
+        } }),
+        h('details', {},
+          h('summary', {}, day.name,
+            done && h('span', { class: 'badge done' }, 'tuotu OSSI 2:een'),
+            day.hasMaterials && h('span', { class: 'badge' }, 'materiaalit'),
+            day.attachments > 0 && h('span', { class: 'badge att' }, `${day.attachments} liitettä`)),
+          h('p', { class: 'excerpt' }, day.excerpt || '(ei kuvausta)'))));
+    }
+
+    const allSelected = selectable.length > 0 && selectable.every(d => state.themes.has(d.id));
+    list.append(h('section', { class: 'unit' },
+      unitHeader(unit, h('label', { class: `target${anySelected && !target ? ' missing' : ''}` }, 'Kohde OSSI 2:ssa', targetSelect(key))),
+      !target && h('p', { class: 'sub', style: 'padding: 8px 16px 0; margin: 0' }, 'Valitse kohdeosa, jotta teemoja voi valita.'),
+      rows,
+      target && selectable.length > 0 && h('div', { class: 'unit-foot' },
+        h('button', { class: 'link', onclick: () => {
+          for (const d of selectable) allSelected ? state.themes.delete(d.id) : state.themes.add(d.id);
+          save(); render();
+        } }, allSelected ? 'Poista valinnat' : `Valitse kaikki tuomattomat teemat (${selectable.length})`))));
+  }
+}
+
+/** Candidate projects for a theme day, grouped by old competence heading: [[heading, projects], ...]. */
+function candidateGroups(day, q) {
+  const showAll = $('showAll').checked;
+  const showInactive = $('showInactive').checked;
+  const groups = new Map();
+  for (const p of data.projects) {
+    if (!showInactive && !p.active) continue;
+    const areas = p.areaIds.map(id => areasById.get(id)).filter(Boolean);
+    const sameUnit = areas.filter(a => day.unitId != null && a.unitId === day.unitId);
+    if (!showAll && !sameUnit.length) continue;
+    if (q && !matches(p.name, q)) continue;
+    const heading = (sameUnit[0] || areas[0])?.name || 'Ei ammattitaitovaatimusotsikkoa';
+    groups.set(heading, [...(groups.get(heading) || []), p]);
+  }
+  return [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fi'));
+}
+
+function renderProjects(list, units, q) {
+  for (const unit of units) {
+    const key = unitKey(unit.id);
+    const days = daysByUnit.get(key).filter(d => importedPartId(d));
+    if (!days.length) continue;
+
+    const card = h('section', { class: 'unit' },
+      unitHeader(unit, h('span', { class: 'sub' }, '→ ', targetNames.get(state.unitTargets[key]) || '')));
+    let shown = 0;
+
+    for (const day of days) {
+      const partId = importedPartId(day);
+      const groups = candidateGroups(day, matches(day.name, q) ? '' : q);
+      if (q && !matches(day.name, q) && !groups.length) continue;
+      shown++;
+      const all = groups.flatMap(([, ps]) => ps);
+      const linked = data.existing.projects.filter(p => p.partIds.includes(partId)).length;
+      const selectable = all.filter(p => !projectLinked(partId, p));
+      const selected = selectable.filter(p => state.projects.has(`${day.id}:${p.id}`)).length;
+
+      const body = h('div', { class: 'projects' });
+      if (!all.length) body.append(h('p', { class: 'sub' }, day.unitId == null
+        ? 'Teemapäivällä ei ole vanhaa tutkinnon osaa. Valitse "Näytä kaikki projektit".'
+        : 'Ei ehdotettavia projekteja. Valitse "Näytä kaikki projektit", jos haluat valita muita.'));
+      for (const [heading, projects] of groups) {
+        body.append(h('div', { class: 'area' }, heading));
+        for (const p of projects) {
+          const k = `${day.id}:${p.id}`;
+          const done = projectLinked(partId, p);
+          const exists = !done && existingProjectsByName.has(norm(p.name));
+          body.append(h('div', { class: 'project' },
+            h('input', { type: 'checkbox', checked: done || state.projects.has(k), disabled: done, 'aria-label': p.name, onchange: e => {
+              e.target.checked ? state.projects.add(k) : state.projects.delete(k); save(); render();
+            } }),
+            h('details', {},
+              h('summary', {}, p.name,
+                done && h('span', { class: 'badge done' }, 'liitetty tähän teemaan'),
+                exists && h('span', { class: 'badge' }, 'projekti on jo OSSI 2:ssa, liitetään'),
+                !p.active && h('span', { class: 'badge off' }, 'passiivinen'),
+                p.level != null && h('span', { class: 'badge' }, `taso ${p.level}`),
+                p.attachments > 0 && h('span', { class: 'badge att' }, `${p.attachments} liitettä`)),
+              h('p', { class: 'excerpt' }, p.excerpt || '(ei kuvausta)'),
+              p.skills.length > 0 && h('p', { class: 'excerpt' }, 'Osaamiset: ' + p.skills.join('; ')))));
+        }
+      }
+
+      card.append(h('details', { class: 'theme', open: !!q || selected > 0 },
+        h('summary', {},
+          h('span', { class: 'name' }, day.name),
+          h('span', { class: 'sub' }, `${linked} liitetty${selected ? ` · ${selected} valittu` : ''}`)),
+        body));
+    }
+    if (shown) list.append(card);
+  }
+}
+
+// ---------- step 3: old osaamiset → ePerusteet osaamiset ----------
+let competenceById, competenceUnitsById;
+function indexCompetences() {
+  competenceUnitsById = new Map(data.competences.units.map(u => [u.id, u]));
+  competenceById = new Map(data.competences.units.flatMap(u => u.groups.flatMap(g => g.requirements.map(r => [r.id, r]))));
+}
+/** Chosen osaamiset of an old skill: the saved choice, otherwise the same and nearly the same texts. */
+const mappingOf = skill => state.skillMap[skill.key] ?? [...skill.suggested, ...skill.similar];
+/** [project, new osaamis ids] for links that saving would add. */
+function pendingLinks() {
+  const skills = new Map(data.competences.skills.map(s => [s.key, s]));
+  return data.competences.projects.map(project => {
+    const ids = new Set(project.skillKeys.flatMap(key => skills.has(key) ? mappingOf(skills.get(key)) : []));
+    return [project, [...ids].filter(id => !project.linkedCompetenceIds.includes(id))];
+  }).filter(([, ids]) => ids.length > 0);
+}
+function setMapping(skill, ids) { state.skillMap[skill.key] = ids; save(); render(); }
+
+function renderCompetences(list, q) {
+  const projectsById = new Map(data.competences.projects.map(p => [p.id, p]));
+  if (!q && data.competences.ignoredSkills > 0) list.append(h('p', { class: 'sub', style: 'margin: 0' },
+    `${data.competences.ignoredSkills} vanhaa osaamista ohitetaan, koska niitä ei löydy nykyisistä ePerusteista.`));
+  for (const [skillIndex, skill] of data.competences.skills.entries()) {
+    const projects = skill.projectIds.map(id => projectsById.get(id)).filter(Boolean);
+    const chosen = mappingOf(skill);
+    const linked = chosen.length > 0 && projects.every(p => chosen.every(id => p.linkedCompetenceIds.includes(id)));
+    if (q && !matches(skill.name, q) && !projects.some(p => matches(p.name, q)) && !chosen.some(id => matches(competenceById.get(id)?.description, q))) continue;
+
+    const status = chosen.length === 0 ? h('span', { class: 'badge' }, 'ei liitetä')
+      : linked ? h('span', { class: 'badge done' }, 'liitetty projekteihin')
+      : state.skillMap[skill.key] !== undefined ? h('span', { class: 'badge code' }, 'muutettu')
+      : skill.suggested.length ? h('span', { class: 'badge code' }, 'sama teksti') : h('span', { class: 'badge off' }, 'lähes sama teksti');
+
+    const picker = h('div', {});
+    if (!skill.unitIds.length) picker.append(h('p', { class: 'sub' }, 'Projektien teemoilla ei ole ePerusteiden osaamisia.'));
+    for (const unitId of skill.unitIds) {
+      const unit = competenceUnitsById.get(unitId);
+      picker.append(h('div', { class: 'pick-unit' }, unit.name));
+      for (const group of unit.groups) {
+        picker.append(h('div', { class: 'pick-group' }, group.title));
+        for (const r of group.requirements) {
+          const id = `c-${skillIndex}-${r.id}`;
+          picker.append(h('div', { class: 'pick-row' },
+            h('input', { type: 'checkbox', id, checked: chosen.includes(r.id), onchange: e => {
+              setMapping(skill, e.target.checked ? [...new Set([...chosen, r.id])] : chosen.filter(x => x !== r.id));
+            } }),
+            h('label', { for: id }, r.description,
+              skill.suggested.includes(r.id) && h('span', { class: 'badge code' }, 'sama teksti'),
+              skill.similar.includes(r.id) && h('span', { class: 'badge off' }, 'lähes sama teksti'))));
+        }
+      }
+    }
+
+    list.append(h('section', { class: 'unit' },
+      h('div', { class: 'unit-head' },
+        h('div', {},
+          h('div', { class: 'unit-name' }, skill.name),
+          h('div', { class: 'sub' }, `${projects.length} projektissa: ${projects.map(p => p.name).join(', ')}`)),
+        status),
+      h('div', { class: 'skill-body' },
+        chosen.length > 0
+          ? h('ul', { class: 'chosen' }, ...chosen.map(id => h('li', {}, competenceById.get(id)?.description ?? `#${id}`)))
+          : h('p', { class: 'sub', style: 'margin: 0 0 8px' }, 'Ei liitetä projekteihin.'),
+        state.skillMap[skill.key] !== undefined && h('div', { class: 'actions' },
+          h('button', { class: 'link', onclick: () => { delete state.skillMap[skill.key]; save(); render(); } }, 'Palauta ehdotus')),
+        h('details', { class: 'pick', open: !!q && !matches(skill.name, q) },
+          h('summary', {}, `Muuta valintaa (${skill.unitIds.map(id => competenceUnitsById.get(id).name).join(', ')})`),
+          picker))));
+  }
+}
+
+async function previewCompetences() {
+  const body = $('dlgBody');
+  const importBtn = $('dlgImport');
+  importBtn.hidden = false;
+  importBtn.textContent = 'Tallenna liitokset';
+  const pending = pendingLinks();
+  body.replaceChildren(h('div', {},
+    h('h2', {}, 'Esikatselu: osaamiset projekteihin'),
+    h('p', {}, 'Kohde: ', h('strong', {}, data.database)),
+    h('div', { class: 'stats' },
+      h('span', { class: 'stat' }, `Projekteja: ${pending.length}`),
+      h('span', { class: 'stat' }, `Uusia osaamisliitoksia: ${pending.reduce((n, [, ids]) => n + ids.length, 0)}`)),
+    h('p', { class: 'sub' }, 'Projektien nykyiset osaamiset säilyvät; vain uudet liitokset lisätään.'),
+    ...pending.map(([project, ids]) => h('div', { class: 'plan-theme' },
+      h('strong', {}, project.name),
+      h('ul', {}, ...ids.map(id => h('li', {}, competenceById.get(id)?.description ?? `#${id}`)))))));
+  importBtn.disabled = pending.length === 0;
+  $('dialog').showModal();
+}
+
+async function saveCompetences() {
+  if (!confirm(`Tallennetaanko osaamisliitokset tietokantaan ${data.database}?`)) return;
+  const body = $('dlgBody');
+  const importBtn = $('dlgImport');
+  importBtn.disabled = true;
+  try {
+    const mappings = Object.fromEntries(data.competences.skills.map(skill => [skill.key, mappingOf(skill)]));
+    const r = await post('/api/competences', { mappings });
+    body.replaceChildren(h('p', { class: 'ok' }, `Lisättiin ${r.createdLinks} osaamisliitosta ${r.projects} projektiin.`));
+    importBtn.hidden = true;
+    await reload();
+    render();
+  } catch (err) {
+    body.append(h('p', { class: 'error' }, `Tallennus epäonnistui, mitään ei tallennettu: ${err.message}`));
+    importBtn.disabled = false;
+  }
+}
+
+function render() {
+  for (const tab of ['themes', 'projects', 'competences']) $(`tab-${tab}`).setAttribute('aria-selected', String(state.tab === tab));
+  $('intro').textContent = INTRO[state.tab];
+  $('inactiveLabel').hidden = $('allLabel').hidden = state.tab !== 'projects';
+  $('curriculumLabel').hidden = state.tab === 'competences';
+  $('search').placeholder = { themes: 'Hae teemaa', projects: 'Hae teemaa tai projektia', competences: 'Hae osaamista tai projektia' }[state.tab];
+
+  const imported = data.themeDays.filter(d => importedPartId(d)).length;
+  $('n-themes').textContent = `(${imported}/${data.themeDays.length} tuotu)`;
+  $('n-projects').textContent = imported ? '' : '(tuo ensin teemat)';
+  const pendingCount = pendingLinks().length;
+  $('n-competences').textContent = data.competences.skills.length ? (pendingCount ? `(${pendingCount} projektia liittämättä)` : '') : '(tuo ensin projektit)';
+
+  const list = $('list');
+  list.replaceChildren();
+  const q = norm($('search').value);
+  if (state.tab === 'themes') renderThemes(list, visibleUnits(), q);
+  else if (state.tab === 'projects') renderProjects(list, visibleUnits(), q);
+  else renderCompetences(list, q);
+
+  if (!list.children.length) {
+    list.append(state.tab === 'competences' && !q
+      ? h('p', { class: 'empty' }, 'Tuoduissa projekteissa ei ole vanhan OSSI:n osaamisia, jotka löytyisivät ePerusteista.')
+      : state.tab === 'projects' && !q
+      ? h('div', { class: 'empty' }, 'Tämän perusteen teemoja ei ole vielä tuotu OSSI 2:een. ',
+          h('button', { class: 'link', onclick: () => switchTab('themes') }, 'Siirry tuomaan teemoja'))
+      : h('p', { class: 'empty' }, 'Ei osumia tällä rajauksella.'));
+  }
+  updateSummary();
+}
+
+function switchTab(tab) { state.tab = tab; save(); render(); window.scrollTo(0, 0); }
+
+// ---------- selection & import ----------
+function currentSelection() {
+  const unitTargets = Object.fromEntries(Object.entries(state.unitTargets).map(([k, v]) => [k, v ?? null]));
+  if (state.tab === 'themes') {
+    const days = new Map(data.themeDays.map(d => [d.id, d]));
+    return { mode: 'themes', unitTargets, themes: [...state.themes].filter(id => days.has(id) && !importedPartId(days.get(id))), projects: [] };
+  }
+  return { mode: 'projects', unitTargets, themes: [], projects: [...state.projects].map(k => k.split(':').map(Number)) };
+}
+
+function updateSummary() {
+  if (state.tab === 'competences') {
+    const pending = pendingLinks();
+    const n = pending.reduce((sum, [, ids]) => sum + ids.length, 0);
+    $('summary').textContent = n ? `${n} uutta osaamisliitosta ${pending.length} projektiin.` : 'Ei uusia osaamisliitoksia tallennettavaksi.';
+    $('preview').disabled = n === 0;
+    $('preview').textContent = 'Esikatsele liitokset';
+    $('clear').textContent = 'Palauta ehdotukset';
+    return;
+  }
+  $('preview').textContent = 'Esikatsele tuonti';
+  $('clear').textContent = 'Tyhjennä valinnat';
+  const sel = currentSelection();
+  const n = state.tab === 'themes' ? sel.themes.length : sel.projects.length;
+  $('summary').textContent = n
+    ? (state.tab === 'themes' ? `Valittu ${n} teemaa tuotavaksi.` : `Valittu ${n} projektiliitosta (${new Set(sel.projects.map(([, p]) => p)).size} projektia).`)
+    : (state.tab === 'themes' ? 'Valitse tuotavat teemat.' : 'Valitse teemoihin liitettävät projektit.');
+  $('preview').disabled = n === 0;
+}
+
+async function post(path, body) {
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || res.statusText);
+  return json;
+}
+
+const groupByTarget = themes => {
+  const m = new Map();
+  for (const t of themes) m.set(t.targetUnitName, [...(m.get(t.targetUnitName) || []), t]);
+  return [...m.entries()];
+};
+
+async function preview() {
+  const body = $('dlgBody');
+  const importBtn = $('dlgImport');
+  const sel = currentSelection();
+  body.replaceChildren(h('p', {}, 'Lasketaan…'));
+  importBtn.disabled = true;
+  importBtn.hidden = false;
+  importBtn.textContent = sel.mode === 'themes' ? 'Tuo teemat' : 'Tuo projektit';
+  $('dialog').showModal();
+  try {
+    const plan = await post('/api/preview', sel);
+    const c = plan.counts;
+    const stats = sel.mode === 'themes'
+      ? [`Uusia teemoja: ${c.newThemes}`, c.reusedThemes && `Jo olemassa: ${c.reusedThemes}`]
+      : [`Uusia projekteja: ${c.newProjects}`, c.reusedProjects && `Jo OSSI 2:ssa olevia projekteja: ${c.reusedProjects}`, `Liitoksia teemoihin: ${c.newLinks}`];
+    // h() drops false children; replaceChildren would print them, so build through h().
+    body.replaceChildren(h('div', {},
+      h('h2', {}, sel.mode === 'themes' ? 'Esikatselu: teemat' : 'Esikatselu: projektit'),
+      h('p', {}, 'Kohde: ', h('strong', {}, data.database)),
+      h('div', { class: 'stats' }, ...stats.filter(Boolean).map(s => h('span', { class: 'stat' }, s))),
+      plan.skipped.length > 0 && h('div', { class: 'notice' }, 'Ohitetaan: ', plan.skipped.map(s => `${s.name} – ${s.reason}`).join(' ')),
+      plan.withAttachments.length > 0 && h('div', { class: 'notice' },
+        'Liitetiedostoja ei tuoda, lisää ne käsin: ', plan.withAttachments.map(a => `${a.name} (${a.attachments})`).join('; ')),
+      ...(sel.mode === 'themes'
+        ? groupByTarget(plan.themes).map(([target, themes]) => h('div', { class: 'plan-theme' },
+            h('strong', {}, target), h('ul', {}, ...themes.map(t => h('li', {}, t.name, ' ',
+              t.existingPartId ? h('span', { class: 'tag-old' }, '(on jo olemassa)') : h('span', { class: 'tag-new' }, '(uusi)'))))))
+        : plan.themes.map(t => h('div', { class: 'plan-theme' },
+            h('strong', {}, t.name), h('span', { class: 'tag-old' }, ` · ${t.targetUnitName}`),
+            h('ul', {}, ...t.projects.map(p => h('li', {}, p.name, ' ',
+              p.existingProjectId
+                ? h('span', { class: 'tag-old' }, p.alreadyLinked ? '(on jo tässä teemassa)' : '(projekti on jo olemassa, liitetään)')
+                : h('span', { class: 'tag-new' }, '(uusi)')))))))));
+    importBtn.disabled = c.newThemes + c.newProjects + c.newLinks === 0;
+  } catch (err) {
+    body.replaceChildren(h('p', { class: 'error' }, `Esikatselu epäonnistui: ${err.message}`));
+  }
+}
+
+async function reload() {
+  data = await (await fetch('/api/data')).json();
+  index();
+  indexCompetences();
+}
+
+async function runImport() {
+  const sel = currentSelection();
+  const what = sel.mode === 'themes' ? 'valitut teemat' : 'valitut projektit';
+  if (!confirm(`Tuodaanko ${what} tietokantaan ${data.database}?`)) return;
+  const body = $('dlgBody');
+  const importBtn = $('dlgImport');
+  importBtn.disabled = true;
+  try {
+    const r = await post('/api/import', sel);
+    body.replaceChildren(h('p', { class: 'ok' }, sel.mode === 'themes'
+      ? `Tuotiin ${r.createdThemes} teemaa. Voit nyt liittää niihin projekteja välilehdellä 2. Projektit.`
+      : `Tuotiin ${r.createdProjects} uutta projektia ja ${r.createdLinks} liitosta teemoihin.`));
+    importBtn.hidden = true;
+    if (sel.mode === 'themes') state.themes.clear(); else state.projects.clear();
+    save();
+    await reload();
+    render();
+  } catch (err) {
+    body.append(h('p', { class: 'error' }, `Tuonti epäonnistui, mitään ei tallennettu: ${err.message}`));
+    importBtn.disabled = false;
+  }
+}
+
+async function init() {
+  await reload();
+  $('dump').textContent = data.dump;
+  $('db').textContent = data.database;
+  if (!/^(localhost|127\.0\.0\.1)/.test(data.database)) $('db').classList.add('remote');
+
+  for (const u of data.units) state.unitTargets[String(u.id)] = u.suggestedTargetUnitId ?? null;
+  state.unitTargets[data.noUnitKey] = null;
+  restore();
+
+  const curriculum = $('curriculum');
+  for (const c of data.curricula) {
+    const count = data.units.filter(u => u.curriculumId === c.id).reduce((n, u) => n + (daysByUnit.get(String(u.id))?.length || 0), 0);
+    if (count) curriculum.append(h('option', { value: c.id }, `${c.name}${c.diaarinumero ? ` (${c.diaarinumero})` : ''} – ${count} teemaa`));
+  }
+  const unattached = daysByUnit.get(data.noUnitKey)?.length || 0;
+  if (unattached) curriculum.append(h('option', { value: NONE }, `Ilman tutkinnon osaa – ${unattached} teemaa`));
+  // Start from the old curriculum with the most units mapped to OSSI 2.
+  const mapped = v => data.units.filter(u => String(u.curriculumId) === v && state.unitTargets[String(u.id)]).length;
+  const best = [...curriculum.options].map(o => o.value).sort((a, b) => mapped(b) - mapped(a))[0];
+  if (best !== undefined) curriculum.value = best;
+
+  curriculum.onchange = render;
+  $('search').oninput = render;
+  $('showInactive').onchange = render;
+  $('showAll').onchange = render;
+  $('tab-competences').onclick = () => switchTab('competences');
+  $('tab-themes').onclick = () => switchTab('themes');
+  $('tab-projects').onclick = () => switchTab('projects');
+  $('preview').onclick = () => state.tab === 'competences' ? previewCompetences() : preview();
+  $('dlgClose').onclick = () => $('dialog').close();
+  $('dlgImport').onclick = () => state.tab === 'competences' ? saveCompetences() : runImport();
+  $('clear').onclick = () => {
+    if (state.tab === 'competences') state.skillMap = {};
+    else if (state.tab === 'themes') state.themes.clear(); else state.projects.clear();
+    save(); render();
+  };
+  render();
+}
+
+init().catch(err => {
+  $('list').replaceChildren(h('p', { class: 'error' }, `Lataus epäonnistui: ${err.message}`));
+});
+</script>
+</body>
+</html>

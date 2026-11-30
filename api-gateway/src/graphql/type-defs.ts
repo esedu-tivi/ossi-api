@@ -56,10 +56,25 @@ const newLocal = `#graphql
         mandatoryUnits: [QualificationUnit!]!
     }
 
+    "One ePerusteet peruste (a version of a qualification)."
     type Qualification {
         id: Int!
         name: String
-        #QualificationUnits: [QualificationUnit!]!
+        diaarinumero: String
+        "Koulutuskoodi, e.g. 341102. Same for every version of the qualification."
+        educationCode: String
+        validFrom: DateTime
+        validUntil: DateTime
+        "Students who started on this peruste may finish on it until this date."
+        transitionEndsAt: DateTime
+        "When the peruste was last imported from ePerusteet."
+        syncedAt: DateTime
+        unitCount: Int
+        titleCount: Int
+        "Tutkintonimikkeet of this peruste."
+        titles: [QualificationTitle!]!
+        "Vocational units of this peruste, with scope and isMandatory as defined in it."
+        units: [QualificationUnit!]!
     }
 
     type VocationalCompetenceRequirementDescription {
@@ -77,6 +92,21 @@ const newLocal = `#graphql
     type QualificationUnit {
         id: Int!
         name: String!
+        "Laajuus in osaamispisteet (osp). For a student's units, as defined in the student's peruste."
+        scope: Int
+        "Only in Qualification.units: mandatory for every student of the qualification."
+        isMandatory: Boolean
+        "false: taken out of use by a teacher (not offered here); hidden when choosing units."
+        isActive: Boolean
+        "Paikallisesti tarjottava tutkinnon osa created in OSSI (not from ePerusteet)."
+        isLocal: Boolean
+        "Only in Query.qualificationUnit: perusteet the unit belongs to."
+        qualificationIds: [Int!]
+        "Only in Qualification.units: added by a teacher (local unit or from another qualification)."
+        isAdded: Boolean
+        "For a unit taken from another qualification: name and ePerusteet id of its peruste."
+        borrowedFromName: String
+        borrowedFromPerusteId: Int
         competenceRequirementGroups: [VocationalCompetenceRequirementGroup!]!
         parts: [QualificationUnitPart!]!
     }
@@ -480,6 +510,12 @@ const newLocal = `#graphql
         message: String
     }
 
+    type UpdateStudyPlanResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+    }
+
     type CreatePartResponse {
         status: Int!
         success: Boolean!
@@ -499,6 +535,111 @@ const newLocal = `#graphql
         success: Boolean!
         message: String
         part: QualificationUnitPart
+    }
+
+    "What an import from ePerusteet changed in a peruste."
+    type QualificationChanges {
+        addedUnits: [String!]!
+        removedUnits: [String!]!
+        addedCompetences: Int!
+        removedCompetences: Int!
+        addedTitles: [String!]!
+        removedTitles: [String!]!
+    }
+
+    type QualificationSyncResult {
+        perusteId: Int!
+        name: String!
+        "new, imported (changed), unchanged or failed"
+        status: String!
+        message: String
+        changes: QualificationChanges
+    }
+
+    type SyncQualificationsResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        results: [QualificationSyncResult!]
+    }
+
+    "A vocational peruste in ePerusteet (for taking units from other qualifications)."
+    type EPerusteetQualification {
+        id: Int!
+        name: String!
+        diaarinumero: String
+        educationCode: String
+        validFrom: DateTime
+        validUntil: DateTime
+        transitionEndsAt: DateTime
+    }
+
+    type EPerusteetCompetenceGroup {
+        id: Int!
+        title: String!
+        requirements: [VocationalCompetenceRequirementDescription!]!
+    }
+
+    "A unit of a peruste in ePerusteet."
+    type EPerusteetUnit {
+        id: Int!
+        name: String!
+        scope: Int
+        isMandatory: Boolean
+        "OSSI perusteet the unit already belongs to."
+        inQualificationIds: [Int!]!
+        competenceRequirementGroups: [EPerusteetCompetenceGroup!]!
+    }
+
+    type AddUnitsFromOtherQualificationResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        createdUnits: Int
+        createdLinks: Int
+    }
+
+    input LocalCompetenceRequirementInput {
+        "Existing ammattitaitovaatimus to keep (and rename); empty for a new one."
+        id: ID
+        description: String!
+    }
+
+    input LocalCompetenceGroupInput {
+        "Existing osaamisryhmä to keep; empty for a new one."
+        id: ID
+        title: String!
+        requirements: [LocalCompetenceRequirementInput!]!
+    }
+
+    input LocalQualificationUnitInput {
+        name: String!
+        "Laajuus in osaamispisteet."
+        scope: Int
+        "Perusteet the unit is offered in."
+        qualificationIds: [ID!]!
+        groups: [LocalCompetenceGroupInput!]!
+    }
+
+    type LocalQualificationUnitResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        unit: QualificationUnit
+    }
+
+    type SetQualificationUnitActiveResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        unit: QualificationUnit
+    }
+
+    type DeletePartsResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        deletedCount: Int
     }
 
     type UpdateProjectResponse {
@@ -801,7 +942,10 @@ const newLocal = `#graphql
     }
 
     input StudentSetupInput {
-        qualificationId: ID!
+        "Deprecated: only the qualification of this peruste is used; the student always gets the peruste in force."
+        qualificationId: ID
+        "Koulutuskoodi, e.g. 341102. Defaults to the server's default qualification."
+        qualificationCode: String
         qualificationCompletion: QualificationCompletion!
     }
 
@@ -855,6 +999,16 @@ const newLocal = `#graphql
         students: StudentsResponse! @authenticatedAsTeacher
         student(id: ID!): StudentResponse! @authenticatedAsTeacher
         titles: TitlesResponse! @authenticated
+        "Perusteet imported from ePerusteet (every version of every qualification)."
+        qualifications: [Qualification!]! @authenticated
+        "One peruste, or null."
+        qualification(id: ID!): Qualification @authenticated
+        "One qualification unit with the perusteet it belongs to, or null."
+        qualificationUnit(id: ID!): QualificationUnit @authenticated
+        "Teacher: vocational perusteet in ePerusteet, for taking units from other qualifications."
+        ePerusteetQualifications: [EPerusteetQualification!]! @authenticatedAsTeacher
+        "Teacher: units of a peruste in ePerusteet with their osaamiset."
+        ePerusteetUnits(perusteId: ID!): [EPerusteetUnit!]! @authenticatedAsTeacher
         units: UnitsResponse! @authenticated
         parts: PartsResponse! @authenticated
         part(id: ID!): PartResponse! @authenticated
@@ -887,10 +1041,20 @@ const newLocal = `#graphql
 
         login(idToken: String!): LoginResponse!
 
+        "Development only (NODE_ENV=development and DEV_LOGIN_ENABLED=true): log in with a made-up email without Microsoft."
+        devLogin(email: String!, firstName: String, lastName: String, groupName: String): LoginResponse!
+
         # this mutation can only be done once by a student, while a student's profile has not been set up
         # assigns TVP for the student automatically, if FullCompletion is chosen
         # after performing this mutation a new token should be generated
         setUpStudent(studentId: ID!, studentSetupInput: StudentSetupInput!): SetUpStudentResponse! @authenticatedAsStudent
+
+        "Teacher: set the tutkintonimike of a full-qualification student; its mandatory units replace the previous title's."
+        setStudentQualificationTitle(studentId: ID!, qualificationTitleId: ID!): UpdateStudyPlanResponse! @authenticatedAsTeacher
+        "Teacher: add a unit of the student's peruste to the student."
+        assignQualificationUnitToStudent(studentId: ID!, qualificationUnitId: ID!): UpdateStudyPlanResponse! @authenticatedAsTeacher
+        "Teacher: remove a unit from the student. Mandatory units of a full-qualification student cannot be removed."
+        unassignQualificationUnitFromStudent(studentId: ID!, qualificationUnitId: ID!): UpdateStudyPlanResponse! @authenticatedAsTeacher
 
         requestMagicLink(email: String!): MagicLinkRequestResponse! @authenticatedAsTeacher
         verifyMagicLink(id: ID!, token: String!): MagicLinkVerifyResponse!
@@ -899,6 +1063,22 @@ const newLocal = `#graphql
         updateProject(id: ID!, project: UpdateProjectInput!): UpdateProjectResponse! @authenticatedAsTeacher
         createPart(part: CreatePartInput!): CreatePartResponse! @authenticatedAsTeacher
         updatePart(id: ID!, part: CreatePartInput!): UpdatePartResponse! @authenticatedAsTeacher
+        "Deletes themes and their links to projects. The projects are kept."
+        deleteParts(ids: [ID!]!): DeletePartsResponse! @authenticatedAsTeacher
+        "Teacher: check ePerusteet for new and changed perusteet now and import them."
+        syncQualifications: SyncQualificationsResponse! @authenticatedAsTeacher
+        "Teacher: take a unit out of use (hidden when choosing units) or back into use."
+        setQualificationUnitActive(id: ID!, isActive: Boolean!): SetQualificationUnitActiveResponse! @authenticatedAsTeacher
+        "Teacher: create a paikallisesti tarjottava tutkinnon osa with its ammattitaitovaatimukset."
+        createLocalQualificationUnit(unit: LocalQualificationUnitInput!): LocalQualificationUnitResponse! @authenticatedAsTeacher
+        "Teacher: update a local unit. Ammattitaitovaatimukset left out are deleted with their project links."
+        updateLocalQualificationUnit(id: ID!, unit: LocalQualificationUnitInput!): LocalQualificationUnitResponse! @authenticatedAsTeacher
+        "Teacher: delete a local unit that is not in use."
+        deleteLocalQualificationUnit(id: ID!): LocalQualificationUnitResponse! @authenticatedAsTeacher
+        "Teacher: add units of another qualification's peruste to OSSI perusteet."
+        addUnitsFromOtherQualification(perusteId: ID!, unitIds: [ID!]!, qualificationIds: [ID!]!): AddUnitsFromOtherQualificationResponse! @authenticatedAsTeacher
+        "Teacher: remove a unit added from another qualification from OSSI perusteet (not while in use)."
+        removeUnitFromOtherQualification(id: ID!): LocalQualificationUnitResponse! @authenticatedAsTeacher
         changeProjectStatus(id: ID!, status: ProjectStatus!, studentId: ID!, teacherComment: String): ChangeProjectStatusResponse! @authenticatedAsTeacher
         updatePartOrder(unitId: ID!, partOrder: [ID!]!): GenericResponse! @authenticatedAsTeacher
         createProjectTag(name: String!): CreateProjectTagResponse! @authenticatedAsTeacher

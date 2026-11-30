@@ -90,7 +90,8 @@ services:
     environment:
       POSTGRES_PASSWORD: postgres
     volumes:
-      - db-data:/var/lib/postgresql/data
+      # Postgres 18+ keeps data under /var/lib/postgresql/<major>/; mount the parent (same as deploy/).
+      - db-data:/var/lib/postgresql
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
@@ -110,7 +111,8 @@ services:
     command: ["npm", "--workspace", "prisma-orm", "run", "start"]
 
   mongo:
-    image: docker.io/mongo
+    # Pinned: an unpinned image jumps major versions and cannot open older data.
+    image: docker.io/mongo:8.2
     restart: always
     ports:
       - "127.0.0.1:27017:27017"

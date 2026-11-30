@@ -27,24 +27,77 @@ router.get("/", async (req, res, next) => {
     }
 })
 
+// One unit with the ids of the perusteet it belongs to.
+router.get("/:id", parseId, async (req: RequestWithId, res, next) => {
+    try {
+        const unit = await prisma.qualificationUnit.findUnique({
+            where: { id: req.id },
+            include: { qualifications: { select: { qualificationId: true } } },
+        })
+        if (!unit) {
+            res.json(null)
+            return
+        }
+        const { qualifications, ...rest } = unit
+        res.json({ ...rest, qualificationIds: qualifications.map(q => q.qualificationId) })
+    } catch (error) {
+        next(error)
+    }
+})
+
+// Takes a unit out of use (not offered here) or back into use. Units mandatory for
+// every student of a qualification cannot be taken out of use.
+router.put("/:id/active", parseId, async (req: RequestWithId, res, next) => {
+    try {
+        const isActive = req.body?.isActive
+        if (typeof isActive !== "boolean") {
+            throw new HttpError(400, "isActive must be true or false")
+        }
+
+        const unit = await prisma.qualificationUnit.findUnique({ where: { id: req.id } })
+        if (!unit) {
+            throw new HttpError(404, "Unit not found.")
+        }
+
+        if (!isActive) {
+            const mandatory = await prisma.qualificationUnitInQualification.count({
+                where: { qualificationUnitId: req.id, isMandatory: true }
+            })
+            if (mandatory > 0) {
+                throw new HttpError(400, "A unit mandatory for every student cannot be taken out of use.")
+            }
+        }
+
+        const updated = await prisma.qualificationUnit.update({ where: { id: req.id }, data: { isActive } })
+        res.json({ status: 200, success: true, unit: updated })
+    } catch (error) {
+        next(error)
+    }
+})
+
 router.get("/:id/competence_requirements", parseId, async (req: RequestWithId, res, next) => {
     try {
-        const qualificationCompetenceRequirements = await prisma.qualificationCompetenceRequirements.findMany({
-            where: {
-                qualificationUnitId: req.id
-            },
+        const groups = await prisma.qualificationCompetenceRequirements.findMany({
+            where: { qualificationUnitId: req.id },
+            orderBy: [{ orderIndex: "asc" }, { id: "asc" }],
             include: {
                 requirements: {
-                    select: {
-                        id: true,
-                        groupId: true,
-                        description: true
-                    }
+                    orderBy: { orderIndex: "asc" },
+                    include: { requirement: true }
                 }
             },
         })
 
-        res.json(qualificationCompetenceRequirements)
+        res.json(groups.map(group => ({
+            id: group.id,
+            title: group.title,
+            qualificationUnitId: group.qualificationUnitId,
+            requirements: group.requirements.map(({ requirement }) => ({
+                id: requirement.id,
+                groupId: group.id,
+                description: requirement.description
+            }))
+        })))
 
     } catch (error) {
         next(error)

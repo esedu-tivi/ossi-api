@@ -1,9 +1,39 @@
 import axios from "axios"
+import { config } from "../../config.js"
 
 const login = async (parent, args, context, info) => {
     const response = await axios.post(process.env.INTERNAL_AUTH_API_URL + "/login", { idToken: args.idToken });
 
     return response.data;
+}
+
+// Development only: log in with a made-up email (see auth-api devLogin-router).
+const devLogin = async (parent, args, context, info) => {
+    if (config.NODE_ENV !== "development") {
+        return { status: 404, success: false, message: "Dev login is not available." };
+    }
+
+    const response = await axios.post(process.env.INTERNAL_AUTH_API_URL + "/login/dev", args, {
+        validateStatus: () => true
+    });
+
+    if (response.status === 404) {
+        return { status: 404, success: false, message: "Dev login is disabled. Set DEV_LOGIN_ENABLED=true for auth-api." };
+    }
+
+    return response.data;
+}
+
+const setStudentQualificationTitle = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.setStudentQualificationTitle(args.studentId, args.qualificationTitleId);
+}
+
+const assignQualificationUnitToStudent = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.assignQualificationUnitToStudent(args.studentId, args.qualificationUnitId);
+}
+
+const unassignQualificationUnitFromStudent = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.unassignQualificationUnitFromStudent(args.studentId, args.qualificationUnitId);
 }
 
 const setUpStudent = async (parent, args, context, info) => {
@@ -32,6 +62,38 @@ const updateStudentProject = async (parent, args, context, info) => {
 }
 const updatePart = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.updatePart(args.id, args.part);
+}
+
+const deleteParts = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.deleteParts(args.ids);
+}
+
+const syncQualifications = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.syncQualifications();
+}
+
+const setQualificationUnitActive = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.setQualificationUnitActive(args.id, args.isActive);
+}
+
+const createLocalQualificationUnit = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.createLocalQualificationUnit(args.unit);
+}
+
+const updateLocalQualificationUnit = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.updateLocalQualificationUnit(args.id, args.unit);
+}
+
+const deleteLocalQualificationUnit = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.deleteLocalQualificationUnit(args.id);
+}
+
+const addUnitsFromOtherQualification = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.addUnitsFromOtherQualification(args.perusteId, args.unitIds, args.qualificationIds);
+}
+
+const removeUnitFromOtherQualification = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.removeUnitFromOtherQualification(args.id);
 }
 
 const updatePartOrder = async (parent, args, context, info) => {
@@ -131,6 +193,10 @@ const updateTeachingQualificationUnitAssigns = async (parent, args, context, inf
 
 export const Mutation = {
     login,
+    devLogin,
+    setStudentQualificationTitle,
+    assignQualificationUnitToStudent,
+    unassignQualificationUnitFromStudent,
     requestMagicLink,
     verifyMagicLink,
     setUpStudent,
@@ -140,6 +206,14 @@ export const Mutation = {
     changeProjectStatus,
     updateStudentProject,
     updatePart,
+    deleteParts,
+    syncQualifications,
+    setQualificationUnitActive,
+    createLocalQualificationUnit,
+    updateLocalQualificationUnit,
+    deleteLocalQualificationUnit,
+    addUnitsFromOtherQualification,
+    removeUnitFromOtherQualification,
     updatePartOrder,
     createProjectTag,
     createProjectTags,

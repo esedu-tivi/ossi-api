@@ -8,6 +8,8 @@ import { HttpError } from "../classes/HttpError.js";
 import { checkRequiredFields } from "../utils/checkRequiredFields.js";
 import { checkIds, NeededType } from "../utils/checkIds.js";
 import { redisPublisher } from "../redis.js";
+import { findCurrentQualification } from "../eperusteet/sync.js";
+import { DEFAULT_STUDENT_EDUCATION_CODE } from "../eperusteet/config.js";
 
 const router = express.Router();
 
@@ -41,8 +43,29 @@ interface DecodedJwtPayload extends JwtPayload {
 interface StudentSetupWithIdRequest extends RequestWithId {
     body: {
         qualificationCompletion: enumStudentsQualificationCompletion
-        qualificationId: string
+        /** Koulutuskoodi, e.g. "341102". Defaults to DEFAULT_STUDENT_EDUCATION_CODE. */
+        qualificationCode?: string
+        /**
+         * Deprecated: a peruste id. Only its koulutuskoodi is used, so a new student
+         * always starts on the peruste in force, even if an older one is sent.
+         */
+        qualificationId?: string
     }
+}
+
+async function resolveEducationCode(qualificationCode?: string, qualificationId?: string): Promise<string> {
+    if (qualificationCode) {
+        return qualificationCode
+    }
+
+    if (qualificationId && !Number.isNaN(Number(qualificationId))) {
+        const named = await prisma.qualification.findUnique({ where: { id: Number(qualificationId) } })
+        if (named?.educationCode) {
+            return named.educationCode
+        }
+    }
+
+    return DEFAULT_STUDENT_EDUCATION_CODE
 }
 
 interface ParsedStudent {
@@ -142,7 +165,7 @@ router.get("/:id/studying_qualification_title", parseId, async (req: RequestWith
         }
 
         if (student.qualificationTitleId === null) {
-            res.json()
+            res.json(null)
         } else {
             const studyingQualificationTitle = await prisma.qualificationTitle.findUnique({ where: { id: student.qualificationTitleId } })
             res.json(studyingQualificationTitle)
@@ -153,11 +176,27 @@ router.get("/:id/studying_qualification_title", parseId, async (req: RequestWith
     }
 })
 
-router.get("/:id/assigned_qualification_units", parseId, async (req: RequestWithId, res) => {
-    const unitIds = (await prisma.assignedQualificationUnitsForStudent.findMany({ where: { studentId: req.id } })).map(set => set.qualificationUnitId)
-    const units = await prisma.qualificationUnit.findMany({ where: { id: { in: unitIds } } })
+router.get("/:id/assigned_qualification_units", parseId, async (req: RequestWithId, res, next) => {
+    try {
+        const student = await prisma.student.findUnique({ where: { userId: req.id } })
+        const unitIds = (await prisma.assignedQualificationUnitsForStudent.findMany({ where: { studentId: req.id } })).map(set => set.qualificationUnitId)
+        const units = await prisma.qualificationUnit.findMany({
+            where: { id: { in: unitIds } },
+            include: {
+                // Scope (osp) as defined in the student's own peruste.
+                qualifications: student?.qualificationId
+                    ? { where: { qualificationId: student.qualificationId } }
+                    : false
+            }
+        })
 
-    res.json(units)
+        res.json(units.map(({ qualifications, ...unit }) => ({
+            ...unit,
+            scope: qualifications?.[0]?.scope ?? unit.scope
+        })))
+    } catch (error) {
+        next(error)
+    }
 })
 
 router.get("/:id/assigned_projects", parseId, async (req: RequestWithId, res) => {
@@ -220,51 +259,86 @@ router.get("/:id/single_assigned_project/:projectId", parseId, async (req: Reque
     }
 })
 
+type Transaction = Parameters<Parameters<typeof prisma.$transaction>[0]>[0]
+
+async function getStudentWithQualification(transaction: Transaction, studentId: number) {
+    const student = await transaction.student.findUnique({ where: { userId: studentId } })
+
+    if (!student) {
+        throw new HttpError(404, "Student not found")
+    }
+    if (!student.qualificationId) {
+        throw new HttpError(400, "The student has no qualification yet.")
+    }
+
+    return student as typeof student & { qualificationId: number }
+}
+
+async function getQualificationMandatoryUnitIds(transaction: Transaction, qualificationId: number) {
+    return (await transaction.qualificationUnitInQualification.findMany({
+        where: { qualificationId, isMandatory: true },
+        select: { qualificationUnitId: true }
+    })).map(row => row.qualificationUnitId)
+}
+
+async function getTitleMandatoryUnitIds(transaction: Transaction, titleId: number | null) {
+    if (titleId === null) return []
+
+    return (await transaction.mandatoryQualificationUnitsForTitle.findMany({
+        where: { titleId },
+        select: { unitId: true }
+    })).map(row => row.unitId)
+}
+
+// Sets the tutkintonimike of a full-qualification student and the units that come
+// with it: adds the new title's mandatory units and removes the previous title's
+// mandatory units, unless the qualification or the new title also requires them.
 router.post("/:id/qualification_title", parseId, async (req: RequestWithId, res, next) => {
     try {
-        const { qualificationTitleId } = req.body
+        const qualificationTitleId = Number(req.body?.qualificationTitleId)
 
-        if (Number.isNaN(qualificationTitleId)) {
+        if (!Number.isInteger(qualificationTitleId)) {
             throw new HttpError(400, "qualificationTitleId missing or it is not number")
         }
 
         await prisma.$transaction(async (transaction) => {
-            const student = await transaction.student.findUnique({ where: { userId: req.id } })
+            const student = await getStudentWithQualification(transaction, req.id)
 
-            if (!student) {
-                throw new HttpError(404, "student not found")
+            if (student.qualificationCompletion !== "FULL_COMPLETION") {
+                throw new HttpError(400, "A tutkintonimike can only be chosen for a student completing the whole qualification.")
             }
 
-            const foundQualificationTitle = await transaction.qualificationTitle.findFirst({ where: { id: qualificationTitleId } })
+            const title = await transaction.qualificationTitle.findUnique({ where: { id: qualificationTitleId } })
 
-            if (!foundQualificationTitle) {
+            if (!title) {
                 throw new HttpError(404, "qualificationTitle not found")
             }
+            if (title.qualificationId !== student.qualificationId) {
+                throw new HttpError(400, "The tutkintonimike does not belong to the student's peruste.")
+            }
 
-            await transaction.student.update({
-                where: { userId: req.id },
-                data: {
-                    qualificationTitleId: Number(qualificationTitleId)
-                }
-            })
+            const qualificationUnits = await getQualificationMandatoryUnitIds(transaction, student.qualificationId)
+            const newTitleUnits = await getTitleMandatoryUnitIds(transaction, title.id)
+            const previousTitleUnits = await getTitleMandatoryUnitIds(transaction, student.qualificationTitleId)
 
-            if (student.qualificationTitleId) {
-                const previousTitleUnits = (await transaction.mandatoryQualificationUnitsForTitle.findMany({
-                    where: {
-                        titleId: student.qualificationTitleId
-                    }
-                })).map(unitsForTitle => unitsForTitle.unitId)
+            const keep = new Set([...qualificationUnits, ...newTitleUnits])
+            const remove = previousTitleUnits.filter(unitId => !keep.has(unitId))
 
-                console.log('previousTitleUnits', previousTitleUnits)
-
+            if (remove.length > 0) {
                 await transaction.assignedQualificationUnitsForStudent.deleteMany({
-                    where: {
-                        studentId: req.id,
-                        qualificationUnitId: { in: previousTitleUnits }
-                    }
+                    where: { studentId: req.id, qualificationUnitId: { in: remove } }
                 })
             }
 
+            await transaction.assignedQualificationUnitsForStudent.createMany({
+                data: [...keep].map(unitId => ({ studentId: req.id, qualificationUnitId: unitId })),
+                skipDuplicates: true
+            })
+
+            await transaction.student.update({
+                where: { userId: req.id },
+                data: { qualificationTitleId: title.id }
+            })
         })
 
         res.json({
@@ -272,6 +346,84 @@ router.post("/:id/qualification_title", parseId, async (req: RequestWithId, res,
             success: true,
         })
 
+    } catch (error) {
+        next(error)
+    }
+})
+
+// Adds one unit of the student's own peruste to the student.
+router.post("/:id/assigned_qualification_units", parseId, async (req: RequestWithId, res, next) => {
+    try {
+        const qualificationUnitId = Number(req.body?.qualificationUnitId)
+
+        if (!Number.isInteger(qualificationUnitId)) {
+            throw new HttpError(400, "qualificationUnitId missing or it is not number")
+        }
+
+        await prisma.$transaction(async (transaction) => {
+            const student = await getStudentWithQualification(transaction, req.id)
+
+            const inQualification = await transaction.qualificationUnitInQualification.findUnique({
+                where: { qualificationId_qualificationUnitId: { qualificationId: student.qualificationId, qualificationUnitId } },
+                include: { qualificationUnit: { select: { isActive: true } } }
+            })
+
+            if (!inQualification) {
+                throw new HttpError(400, "The unit does not belong to the student's peruste.")
+            }
+
+            if (!inQualification.qualificationUnit.isActive) {
+                throw new HttpError(400, "The unit has been taken out of use.")
+            }
+
+            await transaction.assignedQualificationUnitsForStudent.createMany({
+                data: [{ studentId: req.id, qualificationUnitId }],
+                skipDuplicates: true
+            })
+        })
+
+        res.json({
+            status: 200,
+            success: true,
+        })
+    } catch (error) {
+        next(error)
+    }
+})
+
+// Removes one unit from the student. Units that are mandatory for a
+// full-qualification student (qualification or tutkintonimike) cannot be removed.
+router.delete("/:id/assigned_qualification_units/:unitId", parseId, async (req: RequestWithId & { params: { unitId: string } }, res, next) => {
+    try {
+        const qualificationUnitId = Number(req.params.unitId)
+
+        if (!Number.isInteger(qualificationUnitId)) {
+            throw new HttpError(400, "unitId is not a number")
+        }
+
+        await prisma.$transaction(async (transaction) => {
+            const student = await getStudentWithQualification(transaction, req.id)
+
+            if (student.qualificationCompletion === "FULL_COMPLETION") {
+                const mandatory = new Set([
+                    ...await getQualificationMandatoryUnitIds(transaction, student.qualificationId),
+                    ...await getTitleMandatoryUnitIds(transaction, student.qualificationTitleId),
+                ])
+
+                if (mandatory.has(qualificationUnitId)) {
+                    throw new HttpError(400, "A mandatory unit cannot be removed from a student completing the whole qualification.")
+                }
+            }
+
+            await transaction.assignedQualificationUnitsForStudent.deleteMany({
+                where: { studentId: req.id, qualificationUnitId }
+            })
+        })
+
+        res.json({
+            status: 200,
+            success: true,
+        })
     } catch (error) {
         next(error)
     }
@@ -557,7 +709,7 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
 router.post("/:id/student_setup", parseId, async (req: StudentSetupWithIdRequest, res, next) => {
     try {
         const user = jwt.decode(req.headers.authorization) as DecodedJwtPayload;
-        const { qualificationCompletion, qualificationId } = req.body;
+        const { qualificationCompletion, qualificationId, qualificationCode } = req.body;
 
         const userId = parseInt(user.id)
 
@@ -565,29 +717,47 @@ router.post("/:id/student_setup", parseId, async (req: StudentSetupWithIdRequest
             throw new HttpError(401, "The user requesting student setup does not match with the student.")
         }
 
-        if (user.type === "STUDENT") {
-            if (user.type !== "STUDENT") {
-                throw new HttpError(401, "The user requesting student setup is not a student.")
+        if (user.type !== "STUDENT") {
+            throw new HttpError(403, "The user requesting student setup is not a student.")
+        }
+
+        if (qualificationCompletion !== "FULL_COMPLETION" && qualificationCompletion !== "PARTIAL_COMPLETION") {
+            throw new HttpError(400, "qualificationCompletion must be FULL_COMPLETION or PARTIAL_COMPLETION")
+        }
+
+        // The JWT keeps isSetUp from login time, so check the database.
+        const dbUser = await prisma.user.findUnique({ where: { id: userId } })
+        if (!dbUser) {
+            throw new HttpError(404, "User not found")
+        }
+
+        // Repeating the setup (e.g. the student clicks again before logging in anew) is not an error.
+        if (!dbUser.isSetUp) {
+            const educationCode = await resolveEducationCode(qualificationCode, qualificationId)
+            const qualification = await findCurrentQualification(educationCode)
+
+            if (!qualification) {
+                throw new HttpError(503, `No qualification in force for koulutuskoodi ${educationCode}. Has the ePerusteet sync run?`)
             }
 
-            if (user.isSetUp) {
-                throw new HttpError(401, "The student has already been set up.")
-            }
             await prisma.$transaction(async (transaction) => {
                 await transaction.student.update({
                     where: { userId: userId },
                     data: {
                         qualificationCompletion: qualificationCompletion,
-                        qualificationId: Number(qualificationId)
+                        qualificationId: qualification.id
                     }
                 })
 
                 if (qualificationCompletion === "FULL_COMPLETION") {
-                    await transaction.assignedQualificationUnitsForStudent.create({
-                        data: {
-                            studentId: userId,
-                            qualificationUnitId: 6779606
-                        }
+                    const mandatoryUnits = await transaction.qualificationUnitInQualification.findMany({
+                        where: { qualificationId: qualification.id, isMandatory: true },
+                        select: { qualificationUnitId: true }
+                    })
+
+                    await transaction.assignedQualificationUnitsForStudent.createMany({
+                        data: mandatoryUnits.map(unit => ({ studentId: userId, qualificationUnitId: unit.qualificationUnitId })),
+                        skipDuplicates: true
                     })
                 }
 

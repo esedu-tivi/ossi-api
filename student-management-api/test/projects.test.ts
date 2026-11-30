@@ -16,16 +16,6 @@ beforeEach(async () => {
   await prisma.$queryRawUnsafe(`TRUNCATE TABLE "qualification_project_tags" RESTART IDENTITY CASCADE`)
   await prisma.qualificationProjectTag.createMany({ data: initialProjectTags });
 
-  const competenceRequirementCount = await prisma.qualificationCompetenceRequirement.count()
-  const competenceRequirementsCount = await prisma.qualificationCompetenceRequirements.count()
-
-  if (!competenceRequirementCount) {
-    await prisma.qualificationCompetenceRequirement.createMany({ data: qualificationData.competenceRequirements });
-  }
-  if (!competenceRequirementsCount) {
-    await prisma.qualificationCompetenceRequirements.createMany({ data: qualificationData.competenceRequirementGroups });
-  }
-
 });
 
 test('right number of projects are returned as json', async () => {
@@ -120,10 +110,7 @@ test('adding projects works with references', async () => {
     isActive: true,
     parts: [part],
     tags: [tag],
-    competenceRequirements: [{
-      ...competenceRequirement,
-      qualificationProjectId: response.body.project.id
-    }]
+    competenceRequirements: [competenceRequirement]
   };
 
   assert(_.isEqual(expectedProjectData, response.body.project));
@@ -197,10 +184,7 @@ test('updating projects works with references', async () => {
     isActive: false,
     parts: [part],
     tags: [tag],
-    competenceRequirements: [{
-      ...competenceRequirement,
-      qualificationProjectId: response.body.project.id
-    }]
+    competenceRequirements: [competenceRequirement]
   };
 
   assert(_.isEqual(expectedProjectData, response.body.project));
@@ -233,6 +217,41 @@ test('tags are created', async () => {
   }
 
   assert(_.isEqual(expectedTag, response.body.tag))
+});
+
+
+test('the same competence requirement can be linked to several projects', async () => {
+  const competenceRequirement = await prisma.qualificationCompetenceRequirement.findFirst();
+  const projects = await prisma.qualificationProject.findMany({ take: 2, orderBy: { id: 'asc' } });
+
+  for (const project of projects) {
+    await api
+      .put(`/qualification/projects/${project.id}`)
+      .send({
+        name: project.name, description: '-', materials: '-', duration: 10, isActive: true,
+        includedInParts: [], tags: [], competenceRequirements: [competenceRequirement.id, competenceRequirement.id]
+      })
+      .expect(200);
+  }
+
+  for (const project of projects) {
+    const response = await api.get(`/qualification/projects/${project.id}`).expect(200);
+    assert.deepStrictEqual(response.body.project.competenceRequirements, [competenceRequirement]);
+  }
+});
+
+test('updating a project with an unknown competence requirement fails', async () => {
+  const project = await prisma.qualificationProject.findFirst();
+
+  const response = await api
+    .put(`/qualification/projects/${project.id}`)
+    .send({
+      name: project.name, description: '-', materials: '-', duration: 10, isActive: true,
+      includedInParts: [], tags: [], competenceRequirements: [-1]
+    });
+
+  assert.strictEqual(response.body.status, 400);
+  assert.strictEqual(response.body.success, false);
 });
 
 after(async () => {

@@ -129,6 +129,55 @@ router.post("/", async (req, res, next) => {
     }
 })
 
+// Deletes themes (e.g. outdated or wrongly imported ones). The themes' links to
+// projects are removed, but the projects themselves are kept: they may belong to
+// other themes or be assigned to students. Remaining themes of the affected units
+// are renumbered so their order has no gaps.
+router.post("/delete", async (req, res, next) => {
+    try {
+        const ids: number[] = Array.isArray(req.body?.ids) ? req.body.ids.map(Number) : []
+
+        if (ids.length === 0 || ids.some(id => !Number.isInteger(id))) {
+            throw new HttpError(400, "ids must be a non-empty list of theme ids")
+        }
+
+        const deleted = await prisma.$transaction(async (transaction) => {
+            const parts = await transaction.qualificationUnitPart.findMany({ where: { id: { in: ids } } })
+
+            if (parts.length !== new Set(ids).size) {
+                throw new HttpError(404, "Some of the themes were not found.")
+            }
+
+            await transaction.qualificationProjectsPartsRelation.deleteMany({ where: { qualificationUnitPartId: { in: ids } } })
+            await transaction.qualificationUnitPart.deleteMany({ where: { id: { in: ids } } })
+
+            const unitIds = [...new Set(parts.map(part => part.qualificationUnitId).filter((id): id is number => id != null))]
+            for (const unitId of unitIds) {
+                const remaining = await transaction.qualificationUnitPart.findMany({
+                    where: { qualificationUnitId: unitId },
+                    orderBy: [{ unitOrderIndex: "asc" }, { id: "asc" }],
+                    select: { id: true, unitOrderIndex: true },
+                })
+                for (const [index, part] of remaining.entries()) {
+                    if (part.unitOrderIndex !== index) {
+                        await transaction.qualificationUnitPart.update({ where: { id: part.id }, data: { unitOrderIndex: index } })
+                    }
+                }
+            }
+
+            return parts.length
+        })
+
+        res.json({
+            status: 200,
+            success: true,
+            deletedCount: deleted
+        })
+    } catch (error) {
+        next(error)
+    }
+})
+
 router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
     try {
         const updatedPartFieldsData: BasePartBody = req.body;

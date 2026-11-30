@@ -1,10 +1,15 @@
 ---
+# Own project name, so that running the tests never touches the dev containers.
+name: ossi-api-test
+
 services:
   student-management-api:
     build:
       target: dev
       context: .
       dockerfile: ./docker/prismadep.Dockerfile
+      args:
+        SERVICE_NAME: student-management-api
       additional_contexts:
         - prisma-orm=service:db-migrations
     depends_on:
@@ -22,7 +27,7 @@ services:
     environment:
       POSTGRES_PASSWORD: postgres
     volumes:
-      - db-test-data:/var/lib/postgresql/data
+      - db-test-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
       interval: 2s

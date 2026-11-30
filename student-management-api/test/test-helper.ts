@@ -1,4 +1,6 @@
 import prisma from "prisma-orm";
+import { savePeruste } from "../src/eperusteet/sync.js";
+import type { ParsedPeruste } from "../src/eperusteet/parser.js";
 
 export const initialProjects = [
   { name: 'TVP-Projekti 1', description: 'Description', materials: '-', duration: 100, isActive: true, includedInParts: [] },
@@ -26,9 +28,7 @@ export const initialParts = [
 ];
 
 interface QualificationData {
-  units: any[];
-  competenceRequirementGroups: any[];
-  competenceRequirements: any[];
+  parsed: ParsedPeruste;
 }
 
 interface QualificationProject {
@@ -43,9 +43,7 @@ interface QualificationProject {
 export const writePartsAndProjectsTestBaseData = async (qualificationData: QualificationData): Promise<void> => {
   if ((await prisma.qualificationUnit.count()) === 0) {
 
-    await prisma.qualificationUnit.createMany({ data: qualificationData.units });
-    await prisma.qualificationCompetenceRequirements.createMany({ data: qualificationData.competenceRequirementGroups });
-    await prisma.qualificationCompetenceRequirement.createMany({ data: qualificationData.competenceRequirements });
+    await savePeruste(qualificationData.parsed);
   }
 
   await prisma.$queryRawUnsafe(`TRUNCATE TABLE "qualification_projects" RESTART IDENTITY CASCADE`)

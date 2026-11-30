@@ -3,6 +3,7 @@ import { parseId } from "../utils/middleware.js";
 import prisma from "prisma-orm";
 import { type RequestWithId } from "../types.js";
 import { checkIds, NeededType } from "../utils/checkIds.js";
+import { projectCompetenceRequirementsInclude, toCompetenceRequirements } from "../utils/competenceRequirements.js";
 const router = express.Router();
 
 interface RequestWithIdAndProjectId extends RequestWithId {
@@ -34,7 +35,7 @@ router.get("/:id/assignedTeachingProjects", parseId, async (req: RequestWithId, 
                                 qualificationUnitParts: true
                             }
                         },
-                        competenceRequirements: true,
+                        competenceRequirements: projectCompetenceRequirementsInclude,
                         tags: {
                             include: {
                                 qualificationProjectTags: true
@@ -49,7 +50,7 @@ router.get("/:id/assignedTeachingProjects", parseId, async (req: RequestWithId, 
             ...project,
             parts: project.parts.map(part => ({ ...part.qualificationUnitParts })),
             tags: project.tags.map(tag => ({ ...tag.qualificationProjectTags })),
-            competenceRequirements: project.competenceRequirements
+            competenceRequirements: toCompetenceRequirements(project.competenceRequirements)
         }))
 
         res.json({
