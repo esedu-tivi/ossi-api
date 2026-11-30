@@ -27,6 +27,36 @@ router.get("/", async (req, res, next) => {
     }
 })
 
+// Takes a unit out of use (not offered here) or back into use. Units mandatory for
+// every student of a qualification cannot be taken out of use.
+router.put("/:id/active", parseId, async (req: RequestWithId, res, next) => {
+    try {
+        const isActive = req.body?.isActive
+        if (typeof isActive !== "boolean") {
+            throw new HttpError(400, "isActive must be true or false")
+        }
+
+        const unit = await prisma.qualificationUnit.findUnique({ where: { id: req.id } })
+        if (!unit) {
+            throw new HttpError(404, "Unit not found.")
+        }
+
+        if (!isActive) {
+            const mandatory = await prisma.qualificationUnitInQualification.count({
+                where: { qualificationUnitId: req.id, isMandatory: true }
+            })
+            if (mandatory > 0) {
+                throw new HttpError(400, "A unit mandatory for every student cannot be taken out of use.")
+            }
+        }
+
+        const updated = await prisma.qualificationUnit.update({ where: { id: req.id }, data: { isActive } })
+        res.json({ status: 200, success: true, unit: updated })
+    } catch (error) {
+        next(error)
+    }
+})
+
 router.get("/:id/competence_requirements", parseId, async (req: RequestWithId, res, next) => {
     try {
         const groups = await prisma.qualificationCompetenceRequirements.findMany({

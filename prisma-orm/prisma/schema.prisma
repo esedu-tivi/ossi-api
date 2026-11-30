@@ -186,6 +186,8 @@ model QualificationUnit {
   qualificationId                       Int?                                   @map("qualification_id")
   name                                  String?                                @db.VarChar(128)
   scope                                 Int?
+  // false: not offered here; hidden when choosing units. Set by teachers, never by the ePerusteet sync.
+  isActive                              Boolean                                @default(true) @map("is_active")
   assignedQualificationUnitsForStudents AssignedQualificationUnitsForStudent[]
   mandatoryQualificationUnitsForTitle   MandatoryQualificationUnitsForTitle[]
   qualificationCompetenceRequirements   QualificationCompetenceRequirements[]

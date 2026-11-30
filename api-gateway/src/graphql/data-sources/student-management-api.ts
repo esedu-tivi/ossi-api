@@ -19,6 +19,18 @@ class StudentManagementAPI extends RESTDataSource {
         );
     }
 
+    async getQualifications() {
+        return await this.get(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification`,
+        );
+    }
+
+    async getQualification(id) {
+        return await this.get(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/${id}`,
+        );
+    }
+
     async getQualificationUnits(qualificationId) {
         return this.get(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/${qualificationId}/units`,
@@ -134,6 +146,17 @@ class StudentManagementAPI extends RESTDataSource {
         return this.post(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + "/qualification/parts",
             { body: part }
+        );
+    }
+
+    async syncQualifications() {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/sync`);
+    }
+
+    async setQualificationUnitActive(id, isActive) {
+        return this.put(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/${id}/active`,
+            { body: { isActive } }
         );
     }
 

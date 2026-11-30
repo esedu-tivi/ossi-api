@@ -68,6 +68,14 @@ const deleteParts = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.deleteParts(args.ids);
 }
 
+const syncQualifications = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.syncQualifications();
+}
+
+const setQualificationUnitActive = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.setQualificationUnitActive(args.id, args.isActive);
+}
+
 const updatePartOrder = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.updatePartOrder(args.unitId, { partOrder: args.partOrder });
 }
@@ -179,6 +187,8 @@ export const Mutation = {
     updateStudentProject,
     updatePart,
     deleteParts,
+    syncQualifications,
+    setQualificationUnitActive,
     updatePartOrder,
     createProjectTag,
     createProjectTags,

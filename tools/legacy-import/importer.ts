@@ -255,3 +255,162 @@ export async function runImport(data: LegacyData, selection: Selection): Promise
 
     return result;
 }
+
+// ---------- Step 3: old osaamiset → ePerusteet osaamiset ----------
+//
+// Imported projects carry their old OSSI skills only as text in the description.
+// Old skills that have the same (or nearly the same) text as an ePerusteet osaaminen
+// (ammattitaitovaatimus) are linked to it in every imported project that has the skill.
+// Old skills without a match come from expired perusteet or were made up locally;
+// they are ignored.
+
+export interface CompetenceUnit {
+    id: number;
+    name: string;
+    groups: { title: string; requirements: { id: number; description: string }[] }[];
+}
+
+export interface CompetenceSkill {
+    /** Normalized skill text; the same text is the same skill. */
+    key: string;
+    name: string;
+    /** OSSI 2 projects that have the skill. */
+    projectIds: number[];
+    /** Units whose osaamiset are offered: the projects' theme units and the skill's old unit by name. */
+    unitIds: number[];
+    /** Osaamiset with exactly the same text. */
+    suggested: number[];
+    /** Osaamiset with nearly the same text (e.g. "ratkoa" / "ratkoo"). */
+    similar: number[];
+}
+
+export interface CompetenceMappingData {
+    /** Old skills with a match in ePerusteet. */
+    skills: CompetenceSkill[];
+    /** Number of old skills without a match; they are not linked. */
+    ignoredSkills: number;
+    projects: { id: number; name: string; skillKeys: string[]; linkedCompetenceIds: number[] }[];
+    units: CompetenceUnit[];
+}
+
+/** Share of common words (first 5 letters, so "ratkoa" ≈ "ratkoo"); 1 = same words. */
+const SIMILAR = 0.6;
+function similarity(a: string, b: string) {
+    const stems = (text: string) => new Set(text.split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2).map(w => w.slice(0, 5)));
+    const A = stems(a), B = stems(b);
+    const common = [...A].filter(w => B.has(w)).length;
+    return common / Math.max(1, A.size + B.size - common);
+}
+
+/** Imported projects (OSSI 2 projects named like an old project) with their old skills. */
+async function projectsWithSkills(data: LegacyData) {
+    const legacyByName = new Map([...data.projects.values()].map(p => [normalize(p.name), p]));
+    const projects = await prisma.qualificationProject.findMany({
+        orderBy: { name: "asc" },
+        include: {
+            parts: { include: { qualificationUnitParts: { select: { qualificationUnitId: true } } } },
+            competenceRequirements: { select: { qualificationCompetenceRequirementId: true } },
+        },
+    });
+    return projects.flatMap(project => {
+        const legacy = legacyByName.get(normalize(project.name));
+        if (!legacy || legacy.skills.length === 0) return [];
+        return [{
+            id: project.id,
+            name: project.name ?? "",
+            skills: legacy.skills,
+            unitIds: project.parts.map(link => link.qualificationUnitParts.qualificationUnitId).filter((id): id is number => id != null),
+            linkedCompetenceIds: project.competenceRequirements.map(link => link.qualificationCompetenceRequirementId),
+        }];
+    });
+}
+
+export async function loadCompetenceMapping(data: LegacyData): Promise<CompetenceMappingData> {
+    const projects = await projectsWithSkills(data);
+
+    // Old skill → old units (through the old competence headings) → OSSI 2 units with the same name.
+    const allUnits = await prisma.qualificationUnit.findMany({ select: { id: true, name: true } });
+    const unitIdsByName = new Map<string, number[]>();
+    for (const unit of allUnits) {
+        const key = normalize(unit.name);
+        unitIdsByName.set(key, [...(unitIdsByName.get(key) ?? []), unit.id]);
+    }
+    const legacyUnitName = new Map(data.units.map(unit => [unit.id, normalize(unit.name)]));
+    const oldUnitTargets = new Map<string, Set<number>>();
+    for (const area of data.areas) {
+        const targets = unitIdsByName.get(legacyUnitName.get(area.unitId) ?? "") ?? [];
+        for (const skill of area.skills) {
+            const key = normalize(skill);
+            const set = oldUnitTargets.get(key) ?? new Set<number>();
+            targets.forEach(id => set.add(id));
+            oldUnitTargets.set(key, set);
+        }
+    }
+
+    const skills = new Map<string, CompetenceSkill>();
+    for (const project of projects) {
+        for (const name of project.skills) {
+            const key = normalize(name);
+            const skill = skills.get(key) ?? { key, name, projectIds: [], unitIds: [...(oldUnitTargets.get(key) ?? [])], suggested: [], similar: [] };
+            skill.projectIds.push(project.id);
+            skill.unitIds = [...new Set([...skill.unitIds, ...project.unitIds])];
+            skills.set(key, skill);
+        }
+    }
+
+    const unitIds = [...new Set([...skills.values()].flatMap(skill => skill.unitIds))];
+    const groups = await prisma.qualificationCompetenceRequirements.findMany({
+        where: { qualificationUnitId: { in: unitIds } },
+        orderBy: [{ qualificationUnitId: "asc" }, { orderIndex: "asc" }, { id: "asc" }],
+        include: {
+            qualificationUnits: { select: { name: true } },
+            requirements: { orderBy: { orderIndex: "asc" }, include: { requirement: true } },
+        },
+    });
+    const units = new Map<number, CompetenceUnit>();
+    for (const group of groups) {
+        const unit = units.get(group.qualificationUnitId)
+            ?? { id: group.qualificationUnitId, name: group.qualificationUnits.name ?? String(group.qualificationUnitId), groups: [] };
+        unit.groups.push({
+            title: group.title ?? "",
+            requirements: group.requirements.map(({ requirement }) => ({ id: requirement.id, description: requirement.description ?? "" })),
+        });
+        units.set(unit.id, unit);
+    }
+
+    for (const skill of skills.values()) {
+        skill.unitIds = skill.unitIds.filter(id => units.has(id));
+        const candidates = skill.unitIds.flatMap(id => units.get(id)!.groups.flatMap(group => group.requirements));
+        skill.suggested = [...new Set(candidates.filter(r => normalize(r.description) === skill.key).map(r => r.id))];
+        skill.similar = [...new Set(candidates
+            .filter(r => !skill.suggested.includes(r.id) && similarity(skill.key, normalize(r.description)) >= SIMILAR)
+            .map(r => r.id))];
+    }
+
+    const matched = [...skills.values()].filter(skill => skill.suggested.length + skill.similar.length > 0);
+    return {
+        skills: matched.sort((a, b) => a.name.localeCompare(b.name, "fi")),
+        ignoredSkills: skills.size - matched.length,
+        projects: projects.map(({ id, name, skills: names, linkedCompetenceIds }) =>
+            ({ id, name, skillKeys: [...new Set(names.map(normalize))], linkedCompetenceIds })),
+        units: [...units.values()].sort((a, b) => a.name.localeCompare(b.name, "fi")),
+    };
+}
+
+/**
+ * Links each imported project to the osaamiset its old skills are mapped to.
+ * Existing links are kept; nothing is removed. Runs in one transaction.
+ */
+export async function applyCompetenceMapping(data: LegacyData, mappings: Record<string, number[]>): Promise<{ createdLinks: number; projects: number }> {
+    const requirementIds = [...new Set(Object.values(mappings).flat().map(Number))];
+    if (requirementIds.some(id => !Number.isInteger(id))) throw new Error("Virheellinen osaamisen tunniste.");
+    const known = await prisma.qualificationCompetenceRequirement.count({ where: { id: { in: requirementIds } } });
+    if (known !== requirementIds.length) throw new Error("Osa valituista osaamisista puuttuu OSSI 2:sta.");
+
+    const projects = await projectsWithSkills(data);
+    const links = projects.flatMap(project => [...new Set(project.skills.flatMap(name => mappings[normalize(name)] ?? []))]
+        .map(id => ({ qualificationProjectId: project.id, qualificationCompetenceRequirementId: Number(id) })));
+
+    const result = await prisma.$transaction(tx => tx.competenceRequirementsInProject.createMany({ data: links, skipDuplicates: true }));
+    return { createdLinks: result.count, projects: new Set(links.map(link => link.qualificationProjectId)).size };
+}

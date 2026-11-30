@@ -155,6 +155,14 @@ const assignedTags: Resolver<null, { teacherId: number }> = async (_, args, cont
     return await context.dataSources.studentManagementAPI.getAssignedTags(args.teacherId);
 }
 
+const qualifications: Resolver<null, null> = async (_, __, context) => {
+    return await context.dataSources.studentManagementAPI.getQualifications();
+}
+
+const qualification: Resolver<null, { id: string }> = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getQualification(args.id);
+}
+
 const teachingQualificationUnits: Resolver<null, { teacherId: number }> = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.getTeachingQualificationUnits(args.teacherId);
 }
@@ -178,5 +186,7 @@ export const Query = {
     assignedTeachingProjects,
     assignedStudentGroups,
     assignedTags,
-    teachingQualificationUnits
+    teachingQualificationUnits,
+    qualifications,
+    qualification,
 }

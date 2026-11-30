@@ -364,11 +364,16 @@ router.post("/:id/assigned_qualification_units", parseId, async (req: RequestWit
             const student = await getStudentWithQualification(transaction, req.id)
 
             const inQualification = await transaction.qualificationUnitInQualification.findUnique({
-                where: { qualificationId_qualificationUnitId: { qualificationId: student.qualificationId, qualificationUnitId } }
+                where: { qualificationId_qualificationUnitId: { qualificationId: student.qualificationId, qualificationUnitId } },
+                include: { qualificationUnit: { select: { isActive: true } } }
             })
 
             if (!inQualification) {
                 throw new HttpError(400, "The unit does not belong to the student's peruste.")
+            }
+
+            if (!inQualification.qualificationUnit.isActive) {
+                throw new HttpError(400, "The unit has been taken out of use.")
             }
 
             await transaction.assignedQualificationUnitsForStudent.createMany({

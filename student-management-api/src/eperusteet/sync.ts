@@ -3,11 +3,23 @@ import { educationCodesOf, fetchPeruste, listVocationalPerusteet } from "./clien
 import { qualificationSyncConfig } from "./config.js";
 import { parsePeruste, type ParsedPeruste } from "./parser.js";
 
+/** What an import changed in a peruste compared to the previously imported version. */
+export interface PerusteChanges {
+    addedUnits: string[];
+    removedUnits: string[];
+    addedCompetences: number;
+    removedCompetences: number;
+    addedTitles: string[];
+    removedTitles: string[];
+}
+
 export interface PerusteSyncResult {
     perusteId: number;
     name: string;
-    status: "imported" | "unchanged" | "failed";
+    /** "new": a peruste that was not in OSSI before. */
+    status: "new" | "imported" | "unchanged" | "failed";
     message?: string;
+    changes?: PerusteChanges;
 }
 
 const log = (message: string) => console.log(`[eperusteet] ${message}`);
@@ -17,10 +29,49 @@ const log = (message: string) => console.log(`[eperusteet] ${message}`);
  * Perusteet whose published version has not changed since the last sync are skipped.
  * A failure in one peruste does not stop the others.
  */
-export async function syncQualifications(
+let running: Promise<PerusteSyncResult[]> | null = null;
+
+/** Runs the sync, or waits for the one already running (scheduled or started by a teacher). */
+export function syncQualifications(
     educationCodes: string[] = qualificationSyncConfig.educationCodes,
-    { force = false }: { force?: boolean } = {},
+    options: { force?: boolean } = {},
 ): Promise<PerusteSyncResult[]> {
+    running ??= doSync(educationCodes, options).finally(() => { running = null; });
+    return running;
+}
+
+/** Units, osaamiset and titles of a peruste as stored in OSSI, for comparing versions. */
+async function snapshot(qualificationId: number) {
+    const units = await prisma.qualificationUnitInQualification.findMany({
+        where: { qualificationId },
+        include: { qualificationUnit: { select: { name: true } } },
+    });
+    const unitIds = units.map(u => u.qualificationUnitId);
+    const placements = await prisma.competenceRequirementInGroup.findMany({
+        where: { group: { qualificationUnitId: { in: unitIds } } },
+        select: { requirementId: true, group: { select: { qualificationUnitId: true } } },
+    });
+    const titles = await prisma.qualificationTitle.findMany({ where: { qualificationId }, select: { name: true } });
+    return {
+        units: new Map(units.map(u => [u.qualificationUnitId, u.qualificationUnit.name ?? String(u.qualificationUnitId)])),
+        competences: new Set(placements.map(p => `${p.group.qualificationUnitId}:${p.requirementId}`)),
+        titles: new Set(titles.map(t => t.name ?? "")),
+    };
+}
+
+function compare(before: Awaited<ReturnType<typeof snapshot>>, after: Awaited<ReturnType<typeof snapshot>>): PerusteChanges {
+    const missingFrom = <T>(a: Iterable<T>, b: { has(value: T): boolean }) => [...a].filter(x => !b.has(x));
+    return {
+        addedUnits: missingFrom(after.units.keys(), before.units).map(id => after.units.get(id)!),
+        removedUnits: missingFrom(before.units.keys(), after.units).map(id => before.units.get(id)!),
+        addedCompetences: missingFrom(after.competences, before.competences).length,
+        removedCompetences: missingFrom(before.competences, after.competences).length,
+        addedTitles: missingFrom(after.titles, before.titles),
+        removedTitles: missingFrom(before.titles, after.titles),
+    };
+}
+
+async function doSync(educationCodes: string[], { force = false }: { force?: boolean }): Promise<PerusteSyncResult[]> {
     const wanted = new Set(educationCodes);
     const perusteet = (await listVocationalPerusteet()).filter(p => educationCodesOf(p).some(code => wanted.has(code)));
 
@@ -43,10 +94,13 @@ export async function syncQualifications(
             }
 
             const parsed = parsePeruste(await fetchPeruste(summary.id));
+            const before = existing ? await snapshot(summary.id) : null;
             await savePeruste(parsed, publishedAt);
             for (const warning of parsed.warnings) log(`${summary.id} ${name}: ${warning}`);
 
-            results.push({ perusteId: summary.id, name, status: "imported" });
+            results.push(before
+                ? { perusteId: summary.id, name, status: "imported", changes: compare(before, await snapshot(summary.id)) }
+                : { perusteId: summary.id, name, status: "new" });
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             log(`Failed to import ${summary.id} ${name}: ${message}`);
@@ -175,7 +229,7 @@ async function runSync() {
     try {
         const results = await syncQualifications();
         const count = (status: PerusteSyncResult["status"]) => results.filter(r => r.status === status).length;
-        log(`Sync done in ${Math.round((Date.now() - started) / 1000)} s: ${count("imported")} imported, ${count("unchanged")} unchanged, ${count("failed")} failed.`);
+        log(`Sync done in ${Math.round((Date.now() - started) / 1000)} s: ${count("new")} new, ${count("imported")} updated, ${count("unchanged")} unchanged, ${count("failed")} failed.`);
     } catch (error) {
         log(`Sync failed: ${error instanceof Error ? error.message : String(error)}`);
     }

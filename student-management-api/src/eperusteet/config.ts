@@ -5,9 +5,8 @@ export const qualificationSyncConfig = {
      * Koulutuskoodit to import from ePerusteet. Every peruste of these qualifications
      * that is in force, in its transition period or coming into force is imported.
      *   341102 Tieto- ja viestintätekniikan perustutkinto
-     *   351407 Sähkö- ja automaatioalan perustutkinto
      */
-    educationCodes: splitCodes(process.env.EPERUSTEET_EDUCATION_CODES ?? "341102,351407"),
+    educationCodes: splitCodes(process.env.EPERUSTEET_EDUCATION_CODES ?? "341102"),
     intervalHours: Number(process.env.EPERUSTEET_SYNC_INTERVAL_HOURS ?? 24),
     enabled: process.env.EPERUSTEET_SYNC_ENABLED !== "false" && process.env.NODE_ENV !== "test",
 };

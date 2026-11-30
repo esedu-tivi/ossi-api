@@ -31,7 +31,7 @@ const databaseLabel = (() => {
 })();
 
 const { loadLegacyData, cleanText } = await import("./legacy.js");
-const { NO_UNIT, buildPlan, loadExisting, loadTargets, runImport, suggestTargets } = await import("./importer.js");
+const { NO_UNIT, applyCompetenceMapping, buildPlan, loadCompetenceMapping, loadExisting, loadTargets, runImport, suggestTargets } = await import("./importer.js");
 
 console.log(`Reading ${dumpPath} ...`);
 const data = await loadLegacyData(dumpPath);
@@ -52,7 +52,7 @@ app.get("/", async (_req, res) => {
 
 app.get("/api/data", async (_req, res, next) => {
     try {
-        const [targets, existing] = await Promise.all([loadTargets(), loadExisting()]);
+        const [targets, existing, competences] = await Promise.all([loadTargets(), loadExisting(), loadCompetenceMapping(data)]);
         const suggestions = suggestTargets(data, targets);
         res.json({
             dump: basename(dumpPath),
@@ -66,6 +66,7 @@ app.get("/api/data", async (_req, res, next) => {
                 .map(({ description, materials, ...project }) => ({ ...project, excerpt: excerpt(description), hasMaterials: materials.trim() !== "" })),
             targets,
             existing,
+            competences,
         });
     } catch (error) {
         next(error);
@@ -84,6 +85,16 @@ app.post("/api/import", async (req, res, next) => {
     try {
         const result = await runImport(data, req.body);
         console.log(`Imported: ${result.createdThemes} themes, ${result.createdProjects} projects, ${result.createdLinks} links.`);
+        res.json(result);
+    } catch (error) {
+        next(error);
+    }
+});
+
+app.post("/api/competences", async (req, res, next) => {
+    try {
+        const result = await applyCompetenceMapping(data, req.body?.mappings ?? {});
+        console.log(`Linked osaamiset: ${result.createdLinks} new links in ${result.projects} projects.`);
         res.json(result);
     } catch (error) {
         next(error);

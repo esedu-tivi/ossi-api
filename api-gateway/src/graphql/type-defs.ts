@@ -67,6 +67,10 @@ const newLocal = `#graphql
         validUntil: DateTime
         "Students who started on this peruste may finish on it until this date."
         transitionEndsAt: DateTime
+        "When the peruste was last imported from ePerusteet."
+        syncedAt: DateTime
+        unitCount: Int
+        titleCount: Int
         "Tutkintonimikkeet of this peruste."
         titles: [QualificationTitle!]!
         "Vocational units of this peruste, with scope and isMandatory as defined in it."
@@ -92,6 +96,8 @@ const newLocal = `#graphql
         scope: Int
         "Only in Qualification.units: mandatory for every student of the qualification."
         isMandatory: Boolean
+        "false: taken out of use by a teacher (not offered here); hidden when choosing units."
+        isActive: Boolean
         competenceRequirementGroups: [VocationalCompetenceRequirementGroup!]!
         parts: [QualificationUnitPart!]!
     }
@@ -522,6 +528,39 @@ const newLocal = `#graphql
         part: QualificationUnitPart
     }
 
+    "What an import from ePerusteet changed in a peruste."
+    type QualificationChanges {
+        addedUnits: [String!]!
+        removedUnits: [String!]!
+        addedCompetences: Int!
+        removedCompetences: Int!
+        addedTitles: [String!]!
+        removedTitles: [String!]!
+    }
+
+    type QualificationSyncResult {
+        perusteId: Int!
+        name: String!
+        "new, imported (changed), unchanged or failed"
+        status: String!
+        message: String
+        changes: QualificationChanges
+    }
+
+    type SyncQualificationsResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        results: [QualificationSyncResult!]
+    }
+
+    type SetQualificationUnitActiveResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        unit: QualificationUnit
+    }
+
     type DeletePartsResponse {
         status: Int!
         success: Boolean!
@@ -886,6 +925,10 @@ const newLocal = `#graphql
         students: StudentsResponse! @authenticatedAsTeacher
         student(id: ID!): StudentResponse! @authenticatedAsTeacher
         titles: TitlesResponse! @authenticated
+        "Perusteet imported from ePerusteet (every version of every qualification)."
+        qualifications: [Qualification!]! @authenticated
+        "One peruste, or null."
+        qualification(id: ID!): Qualification @authenticated
         units: UnitsResponse! @authenticated
         parts: PartsResponse! @authenticated
         part(id: ID!): PartResponse! @authenticated
@@ -942,6 +985,10 @@ const newLocal = `#graphql
         updatePart(id: ID!, part: CreatePartInput!): UpdatePartResponse! @authenticatedAsTeacher
         "Deletes themes and their links to projects. The projects are kept."
         deleteParts(ids: [ID!]!): DeletePartsResponse! @authenticatedAsTeacher
+        "Teacher: check ePerusteet for new and changed perusteet now and import them."
+        syncQualifications: SyncQualificationsResponse! @authenticatedAsTeacher
+        "Teacher: take a unit out of use (hidden when choosing units) or back into use."
+        setQualificationUnitActive(id: ID!, isActive: Boolean!): SetQualificationUnitActiveResponse! @authenticatedAsTeacher
         changeProjectStatus(id: ID!, status: ProjectStatus!, studentId: ID!, teacherComment: String): ChangeProjectStatusResponse! @authenticatedAsTeacher
         updatePartOrder(unitId: ID!, partOrder: [ID!]!): GenericResponse! @authenticatedAsTeacher
         createProjectTag(name: String!): CreateProjectTagResponse! @authenticatedAsTeacher

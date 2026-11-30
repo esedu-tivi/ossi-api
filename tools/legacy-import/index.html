@@ -75,6 +75,15 @@
   .notice { background: var(--warn-soft); color: var(--warn); padding: 8px 12px; border-radius: 8px; margin: 8px 0; font-size: 13px; }
   .ok { background: var(--ok-soft); color: var(--ok); padding: 10px 12px; border-radius: 8px; }
   .error { background: #fee2e2; color: #991b1b; padding: 10px 12px; border-radius: 8px; }
+  .skill-body { padding: 8px 16px 12px; }
+  .chosen { margin: 0 0 8px; padding-left: 20px; }
+  .chosen li { margin: 2px 0; }
+  .pick { margin-top: 8px; }
+  .pick > summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+  .pick-unit { margin: 10px 0 4px; font-weight: 600; }
+  .pick-group { margin: 6px 0 2px; font-size: 13px; color: var(--muted); }
+  .pick-row { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; padding: 3px 0 3px 8px; font-size: 14px; }
+  .actions { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 6px; }
   .empty { color: var(--muted); padding: 32px; text-align: center; background: var(--card); border: 1px dashed var(--line); border-radius: 10px; }
   @media (max-width: 640px) { header, .intro, .toolbar, main, footer { padding-left: 16px; padding-right: 16px; } .projects { padding-left: 24px; } }
 </style>
@@ -89,13 +98,14 @@
   <nav class="tabs" role="tablist">
     <button class="tab" role="tab" id="tab-themes" aria-selected="true">1. Teemat <span class="n" id="n-themes"></span></button>
     <button class="tab" role="tab" id="tab-projects" aria-selected="false">2. Projektit <span class="n" id="n-projects"></span></button>
+    <button class="tab" role="tab" id="tab-competences" aria-selected="false">3. Osaamiset <span class="n" id="n-competences"></span></button>
   </nav>
 </header>
 
 <p class="intro" id="intro"></p>
 
 <div class="toolbar">
-  <label>Vanha peruste
+  <label id="curriculumLabel">Vanha peruste
     <select id="curriculum"></select>
   </label>
   <input id="search" type="search" placeholder="Hae">
@@ -141,30 +151,34 @@ const norm = s => (s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').rep
 const NONE = 'none'; // curriculum filter value for theme days without a unit
 
 let data;
-const state = { tab: 'themes', themes: new Set(), projects: new Set(), unitTargets: {} };
+const state = { tab: 'themes', themes: new Set(), projects: new Set(), unitTargets: {}, skillMap: {} };
 const INTRO = {
   themes: 'Vaihe 1: vanhan OSSI:n teemapäivät (esim. TVP0–TVP5) tuodaan OSSI 2:n teemoiksi. Valitse jokaiselle vanhalle ' +
           'tutkinnon osalle kohdeosa OSSI 2:ssa ja tuotavat teemat. Kuvaus ja materiaalit tulevat mukana, järjestys tunnuksen numerosta.',
   projects: 'Vaihe 2: tässä näkyvät jo tuodut teemat. Valitse kunkin teeman alle liitettävät projektit. Ehdolla ovat saman vanhan ' +
             'tutkinnon osan projektit, ryhmiteltynä vanhan OSSI:n ammattitaitovaatimusotsikoiden mukaan. ' +
             'Sama projekti luodaan vain kerran, vaikka se liitettäisiin useaan teemaan.',
+  competences: 'Vaihe 3: tuotujen projektien vanhat osaamiset liitetään ePerusteiden osaamisiin (ammattitaitovaatimuksiin), ' +
+               'kun teksti on sama tai lähes sama. Liitos tehdään kaikkiin projekteihin, joissa vanha osaaminen on. ' +
+               'Vanhat osaamiset, joita ei löydy nykyisistä ePerusteista, ohitetaan. Valintaa voi tarvittaessa muuttaa.',
 };
 
 // ---------- state ----------
 const storageKey = () => `ossi-legacy-import-v2:${data.dump}`;
 function save() {
   try {
-    localStorage.setItem(storageKey(), JSON.stringify({ tab: state.tab, themes: [...state.themes], projects: [...state.projects], unitTargets: state.unitTargets }));
+    localStorage.setItem(storageKey(), JSON.stringify({ tab: state.tab, themes: [...state.themes], projects: [...state.projects], unitTargets: state.unitTargets, skillMap: state.skillMap }));
   } catch { /* storage unavailable: selections just aren't remembered */ }
 }
 function restore() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey()) || 'null');
     if (!saved) return;
-    state.tab = saved.tab === 'projects' ? 'projects' : 'themes';
+    state.tab = ['projects', 'competences'].includes(saved.tab) ? saved.tab : 'themes';
     state.themes = new Set(saved.themes);
     state.projects = new Set(saved.projects);
     Object.assign(state.unitTargets, saved.unitTargets);
+    if (saved.skillMap && typeof saved.skillMap === 'object') state.skillMap = saved.skillMap;
   } catch { /* ignore */ }
 }
 
@@ -325,23 +339,139 @@ function renderProjects(list, units, q) {
   }
 }
 
+// ---------- step 3: old osaamiset → ePerusteet osaamiset ----------
+let competenceById, competenceUnitsById;
+function indexCompetences() {
+  competenceUnitsById = new Map(data.competences.units.map(u => [u.id, u]));
+  competenceById = new Map(data.competences.units.flatMap(u => u.groups.flatMap(g => g.requirements.map(r => [r.id, r]))));
+}
+/** Chosen osaamiset of an old skill: the saved choice, otherwise the same and nearly the same texts. */
+const mappingOf = skill => state.skillMap[skill.key] ?? [...skill.suggested, ...skill.similar];
+/** [project, new osaamis ids] for links that saving would add. */
+function pendingLinks() {
+  const skills = new Map(data.competences.skills.map(s => [s.key, s]));
+  return data.competences.projects.map(project => {
+    const ids = new Set(project.skillKeys.flatMap(key => skills.has(key) ? mappingOf(skills.get(key)) : []));
+    return [project, [...ids].filter(id => !project.linkedCompetenceIds.includes(id))];
+  }).filter(([, ids]) => ids.length > 0);
+}
+function setMapping(skill, ids) { state.skillMap[skill.key] = ids; save(); render(); }
+
+function renderCompetences(list, q) {
+  const projectsById = new Map(data.competences.projects.map(p => [p.id, p]));
+  if (!q && data.competences.ignoredSkills > 0) list.append(h('p', { class: 'sub', style: 'margin: 0' },
+    `${data.competences.ignoredSkills} vanhaa osaamista ohitetaan, koska niitä ei löydy nykyisistä ePerusteista.`));
+  for (const [skillIndex, skill] of data.competences.skills.entries()) {
+    const projects = skill.projectIds.map(id => projectsById.get(id)).filter(Boolean);
+    const chosen = mappingOf(skill);
+    const linked = chosen.length > 0 && projects.every(p => chosen.every(id => p.linkedCompetenceIds.includes(id)));
+    if (q && !matches(skill.name, q) && !projects.some(p => matches(p.name, q)) && !chosen.some(id => matches(competenceById.get(id)?.description, q))) continue;
+
+    const status = chosen.length === 0 ? h('span', { class: 'badge' }, 'ei liitetä')
+      : linked ? h('span', { class: 'badge done' }, 'liitetty projekteihin')
+      : state.skillMap[skill.key] !== undefined ? h('span', { class: 'badge code' }, 'muutettu')
+      : skill.suggested.length ? h('span', { class: 'badge code' }, 'sama teksti') : h('span', { class: 'badge off' }, 'lähes sama teksti');
+
+    const picker = h('div', {});
+    if (!skill.unitIds.length) picker.append(h('p', { class: 'sub' }, 'Projektien teemoilla ei ole ePerusteiden osaamisia.'));
+    for (const unitId of skill.unitIds) {
+      const unit = competenceUnitsById.get(unitId);
+      picker.append(h('div', { class: 'pick-unit' }, unit.name));
+      for (const group of unit.groups) {
+        picker.append(h('div', { class: 'pick-group' }, group.title));
+        for (const r of group.requirements) {
+          const id = `c-${skillIndex}-${r.id}`;
+          picker.append(h('div', { class: 'pick-row' },
+            h('input', { type: 'checkbox', id, checked: chosen.includes(r.id), onchange: e => {
+              setMapping(skill, e.target.checked ? [...new Set([...chosen, r.id])] : chosen.filter(x => x !== r.id));
+            } }),
+            h('label', { for: id }, r.description,
+              skill.suggested.includes(r.id) && h('span', { class: 'badge code' }, 'sama teksti'),
+              skill.similar.includes(r.id) && h('span', { class: 'badge off' }, 'lähes sama teksti'))));
+        }
+      }
+    }
+
+    list.append(h('section', { class: 'unit' },
+      h('div', { class: 'unit-head' },
+        h('div', {},
+          h('div', { class: 'unit-name' }, skill.name),
+          h('div', { class: 'sub' }, `${projects.length} projektissa: ${projects.map(p => p.name).join(', ')}`)),
+        status),
+      h('div', { class: 'skill-body' },
+        chosen.length > 0
+          ? h('ul', { class: 'chosen' }, ...chosen.map(id => h('li', {}, competenceById.get(id)?.description ?? `#${id}`)))
+          : h('p', { class: 'sub', style: 'margin: 0 0 8px' }, 'Ei liitetä projekteihin.'),
+        state.skillMap[skill.key] !== undefined && h('div', { class: 'actions' },
+          h('button', { class: 'link', onclick: () => { delete state.skillMap[skill.key]; save(); render(); } }, 'Palauta ehdotus')),
+        h('details', { class: 'pick', open: !!q && !matches(skill.name, q) },
+          h('summary', {}, `Muuta valintaa (${skill.unitIds.map(id => competenceUnitsById.get(id).name).join(', ')})`),
+          picker))));
+  }
+}
+
+async function previewCompetences() {
+  const body = $('dlgBody');
+  const importBtn = $('dlgImport');
+  importBtn.hidden = false;
+  importBtn.textContent = 'Tallenna liitokset';
+  const pending = pendingLinks();
+  body.replaceChildren(h('div', {},
+    h('h2', {}, 'Esikatselu: osaamiset projekteihin'),
+    h('p', {}, 'Kohde: ', h('strong', {}, data.database)),
+    h('div', { class: 'stats' },
+      h('span', { class: 'stat' }, `Projekteja: ${pending.length}`),
+      h('span', { class: 'stat' }, `Uusia osaamisliitoksia: ${pending.reduce((n, [, ids]) => n + ids.length, 0)}`)),
+    h('p', { class: 'sub' }, 'Projektien nykyiset osaamiset säilyvät; vain uudet liitokset lisätään.'),
+    ...pending.map(([project, ids]) => h('div', { class: 'plan-theme' },
+      h('strong', {}, project.name),
+      h('ul', {}, ...ids.map(id => h('li', {}, competenceById.get(id)?.description ?? `#${id}`)))))));
+  importBtn.disabled = pending.length === 0;
+  $('dialog').showModal();
+}
+
+async function saveCompetences() {
+  if (!confirm(`Tallennetaanko osaamisliitokset tietokantaan ${data.database}?`)) return;
+  const body = $('dlgBody');
+  const importBtn = $('dlgImport');
+  importBtn.disabled = true;
+  try {
+    const mappings = Object.fromEntries(data.competences.skills.map(skill => [skill.key, mappingOf(skill)]));
+    const r = await post('/api/competences', { mappings });
+    body.replaceChildren(h('p', { class: 'ok' }, `Lisättiin ${r.createdLinks} osaamisliitosta ${r.projects} projektiin.`));
+    importBtn.hidden = true;
+    await reload();
+    render();
+  } catch (err) {
+    body.append(h('p', { class: 'error' }, `Tallennus epäonnistui, mitään ei tallennettu: ${err.message}`));
+    importBtn.disabled = false;
+  }
+}
+
 function render() {
-  for (const tab of ['themes', 'projects']) $(`tab-${tab}`).setAttribute('aria-selected', String(state.tab === tab));
+  for (const tab of ['themes', 'projects', 'competences']) $(`tab-${tab}`).setAttribute('aria-selected', String(state.tab === tab));
   $('intro').textContent = INTRO[state.tab];
   $('inactiveLabel').hidden = $('allLabel').hidden = state.tab !== 'projects';
-  $('search').placeholder = state.tab === 'themes' ? 'Hae teemaa' : 'Hae teemaa tai projektia';
+  $('curriculumLabel').hidden = state.tab === 'competences';
+  $('search').placeholder = { themes: 'Hae teemaa', projects: 'Hae teemaa tai projektia', competences: 'Hae osaamista tai projektia' }[state.tab];
 
   const imported = data.themeDays.filter(d => importedPartId(d)).length;
   $('n-themes').textContent = `(${imported}/${data.themeDays.length} tuotu)`;
   $('n-projects').textContent = imported ? '' : '(tuo ensin teemat)';
+  const pendingCount = pendingLinks().length;
+  $('n-competences').textContent = data.competences.skills.length ? (pendingCount ? `(${pendingCount} projektia liittämättä)` : '') : '(tuo ensin projektit)';
 
   const list = $('list');
   list.replaceChildren();
   const q = norm($('search').value);
-  state.tab === 'themes' ? renderThemes(list, visibleUnits(), q) : renderProjects(list, visibleUnits(), q);
+  if (state.tab === 'themes') renderThemes(list, visibleUnits(), q);
+  else if (state.tab === 'projects') renderProjects(list, visibleUnits(), q);
+  else renderCompetences(list, q);
 
   if (!list.children.length) {
-    list.append(state.tab === 'projects' && !q
+    list.append(state.tab === 'competences' && !q
+      ? h('p', { class: 'empty' }, 'Tuoduissa projekteissa ei ole vanhan OSSI:n osaamisia, jotka löytyisivät ePerusteista.')
+      : state.tab === 'projects' && !q
       ? h('div', { class: 'empty' }, 'Tämän perusteen teemoja ei ole vielä tuotu OSSI 2:een. ',
           h('button', { class: 'link', onclick: () => switchTab('themes') }, 'Siirry tuomaan teemoja'))
       : h('p', { class: 'empty' }, 'Ei osumia tällä rajauksella.'));
@@ -362,6 +492,17 @@ function currentSelection() {
 }
 
 function updateSummary() {
+  if (state.tab === 'competences') {
+    const pending = pendingLinks();
+    const n = pending.reduce((sum, [, ids]) => sum + ids.length, 0);
+    $('summary').textContent = n ? `${n} uutta osaamisliitosta ${pending.length} projektiin.` : 'Ei uusia osaamisliitoksia tallennettavaksi.';
+    $('preview').disabled = n === 0;
+    $('preview').textContent = 'Esikatsele liitokset';
+    $('clear').textContent = 'Palauta ehdotukset';
+    return;
+  }
+  $('preview').textContent = 'Esikatsele tuonti';
+  $('clear').textContent = 'Tyhjennä valinnat';
   const sel = currentSelection();
   const n = state.tab === 'themes' ? sel.themes.length : sel.projects.length;
   $('summary').textContent = n
@@ -425,6 +566,7 @@ async function preview() {
 async function reload() {
   data = await (await fetch('/api/data')).json();
   index();
+  indexCompetences();
 }
 
 async function runImport() {
@@ -476,12 +618,17 @@ async function init() {
   $('search').oninput = render;
   $('showInactive').onchange = render;
   $('showAll').onchange = render;
+  $('tab-competences').onclick = () => switchTab('competences');
   $('tab-themes').onclick = () => switchTab('themes');
   $('tab-projects').onclick = () => switchTab('projects');
-  $('preview').onclick = preview;
+  $('preview').onclick = () => state.tab === 'competences' ? previewCompetences() : preview();
   $('dlgClose').onclick = () => $('dialog').close();
-  $('dlgImport').onclick = runImport;
-  $('clear').onclick = () => { state.tab === 'themes' ? state.themes.clear() : state.projects.clear(); save(); render(); };
+  $('dlgImport').onclick = () => state.tab === 'competences' ? saveCompetences() : runImport();
+  $('clear').onclick = () => {
+    if (state.tab === 'competences') state.skillMap = {};
+    else if (state.tab === 'themes') state.themes.clear(); else state.projects.clear();
+    save(); render();
+  };
   render();
 }
 
