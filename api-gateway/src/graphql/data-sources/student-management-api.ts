@@ -153,6 +153,40 @@ class StudentManagementAPI extends RESTDataSource {
         return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/sync`);
     }
 
+    async getEPerusteetQualifications() {
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/eperusteet`);
+    }
+
+    async getEPerusteetUnits(perusteId) {
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/eperusteet/${perusteId}/units`);
+    }
+
+    async addUnitsFromOtherQualification(perusteId, unitIds, qualificationIds) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/borrowed`, {
+            body: { perusteId, unitIds, qualificationIds }
+        });
+    }
+
+    async removeUnitFromOtherQualification(id) {
+        return this.delete(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/borrowed/${id}`);
+    }
+
+    async getQualificationUnit(id) {
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/${id}`);
+    }
+
+    async createLocalQualificationUnit(unit) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/local`, { body: unit });
+    }
+
+    async updateLocalQualificationUnit(id, unit) {
+        return this.put(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/local/${id}`, { body: unit });
+    }
+
+    async deleteLocalQualificationUnit(id) {
+        return this.delete(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/local/${id}`);
+    }
+
     async setQualificationUnitActive(id, isActive) {
         return this.put(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/${id}/active`,

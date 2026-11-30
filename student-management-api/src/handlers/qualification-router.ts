@@ -60,6 +60,7 @@ router.get("/:id/units", parseId, async (req: RequestWithId, res, next) => {
                 ...row.qualificationUnit,
                 scope: row.scope ?? row.qualificationUnit.scope,
                 isMandatory: row.isMandatory,
+                isAdded: row.isAdded,
             }))
             .sort((a, b) => Number(b.isMandatory) - Number(a.isMandatory) || (a.name ?? "").localeCompare(b.name ?? "", "fi"))
 

@@ -76,6 +76,26 @@ const setQualificationUnitActive = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.setQualificationUnitActive(args.id, args.isActive);
 }
 
+const createLocalQualificationUnit = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.createLocalQualificationUnit(args.unit);
+}
+
+const updateLocalQualificationUnit = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.updateLocalQualificationUnit(args.id, args.unit);
+}
+
+const deleteLocalQualificationUnit = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.deleteLocalQualificationUnit(args.id);
+}
+
+const addUnitsFromOtherQualification = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.addUnitsFromOtherQualification(args.perusteId, args.unitIds, args.qualificationIds);
+}
+
+const removeUnitFromOtherQualification = async (parent, args, context, info) => {
+    return await context.dataSources.studentManagementAPI.removeUnitFromOtherQualification(args.id);
+}
+
 const updatePartOrder = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.updatePartOrder(args.unitId, { partOrder: args.partOrder });
 }
@@ -189,6 +209,11 @@ export const Mutation = {
     deleteParts,
     syncQualifications,
     setQualificationUnitActive,
+    createLocalQualificationUnit,
+    updateLocalQualificationUnit,
+    deleteLocalQualificationUnit,
+    addUnitsFromOtherQualification,
+    removeUnitFromOtherQualification,
     updatePartOrder,
     createProjectTag,
     createProjectTags,

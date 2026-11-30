@@ -27,6 +27,24 @@ router.get("/", async (req, res, next) => {
     }
 })
 
+// One unit with the ids of the perusteet it belongs to.
+router.get("/:id", parseId, async (req: RequestWithId, res, next) => {
+    try {
+        const unit = await prisma.qualificationUnit.findUnique({
+            where: { id: req.id },
+            include: { qualifications: { select: { qualificationId: true } } },
+        })
+        if (!unit) {
+            res.json(null)
+            return
+        }
+        const { qualifications, ...rest } = unit
+        res.json({ ...rest, qualificationIds: qualifications.map(q => q.qualificationId) })
+    } catch (error) {
+        next(error)
+    }
+})
+
 // Takes a unit out of use (not offered here) or back into use. Units mandatory for
 // every student of a qualification cannot be taken out of use.
 router.put("/:id/active", parseId, async (req: RequestWithId, res, next) => {

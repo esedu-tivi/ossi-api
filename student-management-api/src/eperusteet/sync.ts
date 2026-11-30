@@ -108,6 +108,7 @@ async function doSync(educationCodes: string[], { force = false }: { force?: boo
         }
     }
 
+    results.push(...await refreshBorrowedUnits());
     return results;
 }
 
@@ -142,7 +143,8 @@ export async function savePeruste(parsed: ParsedPeruste, publishedAt: Date | nul
             });
         }
 
-        await tx.qualificationUnitInQualification.deleteMany({ where: { qualificationId: qualification.id } });
+        // Units added by teachers (local units, units from other qualifications) stay in the peruste.
+        await tx.qualificationUnitInQualification.deleteMany({ where: { qualificationId: qualification.id, isAdded: false } });
         await tx.qualificationUnitInQualification.createMany({
             data: parsed.units.map(unit => ({
                 qualificationId: qualification.id,
@@ -150,43 +152,10 @@ export async function savePeruste(parsed: ParsedPeruste, publishedAt: Date | nul
                 scope: unit.scope,
                 isMandatory: unit.isMandatory,
             })),
+            skipDuplicates: true,
         });
 
-        // Osaamiset are linked to projects, so they are only upserted, never deleted.
-        for (const requirement of parsed.competenceRequirements) {
-            await tx.qualificationCompetenceRequirement.upsert({
-                where: { id: requirement.id },
-                create: requirement,
-                update: { description: requirement.description },
-            });
-        }
-
-        // The groups of the peruste's units and the osaamiset in them follow ePerusteet:
-        // stale groups are removed and the contents of the others are replaced.
-        const unitIds = parsed.units.map(unit => unit.id);
-        const groupKey = (unitId: number, ePerusteetId: number) => `${unitId}:${ePerusteetId}`;
-        const groupIdByKey = new Map<string, number>();
-        for (const group of parsed.competenceRequirementGroups) {
-            const saved = await tx.qualificationCompetenceRequirements.upsert({
-                where: { qualificationUnitId_ePerusteetId: { qualificationUnitId: group.qualificationUnitId, ePerusteetId: group.ePerusteetId } },
-                create: group,
-                update: { title: group.title, orderIndex: group.orderIndex },
-            });
-            groupIdByKey.set(groupKey(group.qualificationUnitId, group.ePerusteetId), saved.id);
-        }
-
-        const groupIds = [...groupIdByKey.values()];
-        await tx.qualificationCompetenceRequirements.deleteMany({
-            where: { qualificationUnitId: { in: unitIds }, id: { notIn: groupIds } },
-        });
-        await tx.competenceRequirementInGroup.deleteMany({ where: { groupId: { in: groupIds } } });
-        await tx.competenceRequirementInGroup.createMany({
-            data: parsed.competenceRequirementPlacements.map(placement => ({
-                groupId: groupIdByKey.get(groupKey(placement.qualificationUnitId, placement.groupEPerusteetId))!,
-                requirementId: placement.requirementId,
-                orderIndex: placement.orderIndex,
-            })),
-        });
+        await saveUnitCompetences(tx, parsed, parsed.units.map(unit => unit.id));
 
         for (const title of parsed.titles) {
             await tx.qualificationTitle.upsert({
@@ -200,6 +169,120 @@ export async function savePeruste(parsed: ParsedPeruste, publishedAt: Date | nul
         await tx.mandatoryQualificationUnitsForTitle.deleteMany({ where: { titleId: { in: titleIds } } });
         await tx.mandatoryQualificationUnitsForTitle.createMany({ data: parsed.titleMandatoryUnits, skipDuplicates: true });
     }, { timeout: 120_000, maxWait: 30_000 });
+}
+
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/**
+ * Saves the osaamisryhmät and osaamiset of the given units from a parsed peruste.
+ * The groups follow ePerusteet: stale groups are removed and the contents of the
+ * others are replaced. Osaamiset are linked to projects, so they are only upserted.
+ */
+export async function saveUnitCompetences(tx: Tx, parsed: ParsedPeruste, unitIds: number[]) {
+    const units = new Set(unitIds);
+    const groups = parsed.competenceRequirementGroups.filter(g => units.has(g.qualificationUnitId));
+    const placements = parsed.competenceRequirementPlacements.filter(p => units.has(p.qualificationUnitId));
+    const requirementIds = new Set(placements.map(p => p.requirementId));
+
+    for (const requirement of parsed.competenceRequirements.filter(r => requirementIds.has(r.id))) {
+        await tx.qualificationCompetenceRequirement.upsert({
+            where: { id: requirement.id },
+            create: requirement,
+            update: { description: requirement.description },
+        });
+    }
+
+    const groupKey = (unitId: number, ePerusteetId: number) => `${unitId}:${ePerusteetId}`;
+    const groupIdByKey = new Map<string, number>();
+    for (const group of groups) {
+        const saved = await tx.qualificationCompetenceRequirements.upsert({
+            where: { qualificationUnitId_ePerusteetId: { qualificationUnitId: group.qualificationUnitId, ePerusteetId: group.ePerusteetId } },
+            create: group,
+            update: { title: group.title, orderIndex: group.orderIndex },
+        });
+        groupIdByKey.set(groupKey(group.qualificationUnitId, group.ePerusteetId), saved.id);
+    }
+
+    const groupIds = [...groupIdByKey.values()];
+    await tx.qualificationCompetenceRequirements.deleteMany({
+        where: { qualificationUnitId: { in: unitIds }, id: { notIn: groupIds } },
+    });
+    await tx.competenceRequirementInGroup.deleteMany({ where: { groupId: { in: groupIds } } });
+    await tx.competenceRequirementInGroup.createMany({
+        data: placements.map(placement => ({
+            groupId: groupIdByKey.get(groupKey(placement.qualificationUnitId, placement.groupEPerusteetId))!,
+            requirementId: placement.requirementId,
+            orderIndex: placement.orderIndex,
+        })),
+    });
+}
+
+/** Osaamiset of the given units as "unitId:requirementId", for comparing. */
+async function unitCompetences(unitIds: number[]) {
+    const placements = await prisma.competenceRequirementInGroup.findMany({
+        where: { group: { qualificationUnitId: { in: unitIds } } },
+        select: { requirementId: true, group: { select: { qualificationUnitId: true } } },
+    });
+    return new Set(placements.map(p => `${p.group.qualificationUnitId}:${p.requirementId}`));
+}
+
+/**
+ * Refreshes units taken from other qualifications from their source perusteet:
+ * names and osaamiset. One result per source peruste.
+ */
+async function refreshBorrowedUnits(): Promise<PerusteSyncResult[]> {
+    const units = await prisma.qualificationUnit.findMany({
+        where: { borrowedFromPerusteId: { not: null } },
+        select: { id: true, name: true, borrowedFromPerusteId: true, borrowedFromName: true },
+    });
+    const byPeruste = new Map<number, typeof units>();
+    for (const unit of units) byPeruste.set(unit.borrowedFromPerusteId!, [...(byPeruste.get(unit.borrowedFromPerusteId!) ?? []), unit]);
+
+    const results: PerusteSyncResult[] = [];
+    for (const [perusteId, borrowed] of byPeruste) {
+        const name = `Tuodut tutkinnon osat: ${borrowed[0]!.borrowedFromName ?? perusteId}`;
+        try {
+            const parsed = parsePeruste(await fetchPeruste(perusteId));
+            const unitIds = borrowed.map(unit => unit.id);
+            const found = parsed.units.filter(unit => unitIds.includes(unit.id));
+            const missing = borrowed.filter(unit => !found.some(f => f.id === unit.id));
+            const before = await unitCompetences(unitIds);
+
+            await prisma.$transaction(async (tx) => {
+                for (const unit of found) await tx.qualificationUnit.update({ where: { id: unit.id }, data: { name: unit.name } });
+                await saveUnitCompetences(tx, parsed, found.map(unit => unit.id));
+            }, { timeout: 60_000 });
+
+            const after = await unitCompetences(unitIds);
+            const added = [...after].filter(x => !before.has(x)).length;
+            const removed = [...before].filter(x => !after.has(x)).length;
+            const renamed = found.filter(f => borrowed.find(b => b.id === f.id)?.name !== f.name).map(f => f.name);
+            const changed = added || removed || missing.length || renamed.length;
+            const notes = [
+                missing.length && `Ei enää lähdeperusteessa: ${missing.map(u => u.name).join(", ")}`,
+                renamed.length && `Nimi muuttunut: ${renamed.join(", ")}`,
+            ].filter(Boolean);
+            results.push({
+                perusteId,
+                name,
+                status: changed ? "imported" : "unchanged",
+                message: notes.length ? notes.join(". ") : undefined,
+                changes: changed ? {
+                    addedUnits: [],
+                    removedUnits: missing.map(u => u.name ?? String(u.id)),
+                    addedCompetences: added,
+                    removedCompetences: removed,
+                    addedTitles: [],
+                    removedTitles: [],
+                } : undefined,
+            });
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            log(`Failed to refresh units from ${perusteId}: ${message}`);
+            results.push({ perusteId, name, status: "failed", message });
+        }
+    }
+    return results;
 }
 
 /**

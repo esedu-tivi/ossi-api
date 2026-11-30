@@ -163,6 +163,18 @@ const qualification: Resolver<null, { id: string }> = async (_, args, context) =
     return await context.dataSources.studentManagementAPI.getQualification(args.id);
 }
 
+const qualificationUnit: Resolver<null, { id: string }> = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getQualificationUnit(args.id);
+}
+
+const ePerusteetQualifications: Resolver<null, null> = async (_, __, context) => {
+    return await context.dataSources.studentManagementAPI.getEPerusteetQualifications();
+}
+
+const ePerusteetUnits: Resolver<null, { perusteId: string }> = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getEPerusteetUnits(args.perusteId);
+}
+
 const teachingQualificationUnits: Resolver<null, { teacherId: number }> = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.getTeachingQualificationUnits(args.teacherId);
 }
@@ -189,4 +201,7 @@ export const Query = {
     teachingQualificationUnits,
     qualifications,
     qualification,
+    qualificationUnit,
+    ePerusteetQualifications,
+    ePerusteetUnits,
 }

@@ -98,6 +98,15 @@ const newLocal = `#graphql
         isMandatory: Boolean
         "false: taken out of use by a teacher (not offered here); hidden when choosing units."
         isActive: Boolean
+        "Paikallisesti tarjottava tutkinnon osa created in OSSI (not from ePerusteet)."
+        isLocal: Boolean
+        "Only in Query.qualificationUnit: perusteet the unit belongs to."
+        qualificationIds: [Int!]
+        "Only in Qualification.units: added by a teacher (local unit or from another qualification)."
+        isAdded: Boolean
+        "For a unit taken from another qualification: name and ePerusteet id of its peruste."
+        borrowedFromName: String
+        borrowedFromPerusteId: Int
         competenceRequirementGroups: [VocationalCompetenceRequirementGroup!]!
         parts: [QualificationUnitPart!]!
     }
@@ -554,6 +563,71 @@ const newLocal = `#graphql
         results: [QualificationSyncResult!]
     }
 
+    "A vocational peruste in ePerusteet (for taking units from other qualifications)."
+    type EPerusteetQualification {
+        id: Int!
+        name: String!
+        diaarinumero: String
+        educationCode: String
+        validFrom: DateTime
+        validUntil: DateTime
+        transitionEndsAt: DateTime
+    }
+
+    type EPerusteetCompetenceGroup {
+        id: Int!
+        title: String!
+        requirements: [VocationalCompetenceRequirementDescription!]!
+    }
+
+    "A unit of a peruste in ePerusteet."
+    type EPerusteetUnit {
+        id: Int!
+        name: String!
+        scope: Int
+        isMandatory: Boolean
+        "OSSI perusteet the unit already belongs to."
+        inQualificationIds: [Int!]!
+        competenceRequirementGroups: [EPerusteetCompetenceGroup!]!
+    }
+
+    type AddUnitsFromOtherQualificationResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        createdUnits: Int
+        createdLinks: Int
+    }
+
+    input LocalCompetenceRequirementInput {
+        "Existing ammattitaitovaatimus to keep (and rename); empty for a new one."
+        id: ID
+        description: String!
+    }
+
+    input LocalCompetenceGroupInput {
+        "Existing osaamisryhmä to keep; empty for a new one."
+        id: ID
+        title: String!
+        requirements: [LocalCompetenceRequirementInput!]!
+    }
+
+    input LocalQualificationUnitInput {
+        name: String!
+        "Laajuus in osaamispisteet."
+        scope: Int
+        "Perusteet the unit is offered in."
+        qualificationIds: [ID!]!
+        groups: [LocalCompetenceGroupInput!]!
+    }
+
+    type LocalQualificationUnitResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        unit: QualificationUnit
+    }
+
     type SetQualificationUnitActiveResponse {
         status: Int!
         success: Boolean!
@@ -929,6 +1003,12 @@ const newLocal = `#graphql
         qualifications: [Qualification!]! @authenticated
         "One peruste, or null."
         qualification(id: ID!): Qualification @authenticated
+        "One qualification unit with the perusteet it belongs to, or null."
+        qualificationUnit(id: ID!): QualificationUnit @authenticated
+        "Teacher: vocational perusteet in ePerusteet, for taking units from other qualifications."
+        ePerusteetQualifications: [EPerusteetQualification!]! @authenticatedAsTeacher
+        "Teacher: units of a peruste in ePerusteet with their osaamiset."
+        ePerusteetUnits(perusteId: ID!): [EPerusteetUnit!]! @authenticatedAsTeacher
         units: UnitsResponse! @authenticated
         parts: PartsResponse! @authenticated
         part(id: ID!): PartResponse! @authenticated
@@ -989,6 +1069,16 @@ const newLocal = `#graphql
         syncQualifications: SyncQualificationsResponse! @authenticatedAsTeacher
         "Teacher: take a unit out of use (hidden when choosing units) or back into use."
         setQualificationUnitActive(id: ID!, isActive: Boolean!): SetQualificationUnitActiveResponse! @authenticatedAsTeacher
+        "Teacher: create a paikallisesti tarjottava tutkinnon osa with its ammattitaitovaatimukset."
+        createLocalQualificationUnit(unit: LocalQualificationUnitInput!): LocalQualificationUnitResponse! @authenticatedAsTeacher
+        "Teacher: update a local unit. Ammattitaitovaatimukset left out are deleted with their project links."
+        updateLocalQualificationUnit(id: ID!, unit: LocalQualificationUnitInput!): LocalQualificationUnitResponse! @authenticatedAsTeacher
+        "Teacher: delete a local unit that is not in use."
+        deleteLocalQualificationUnit(id: ID!): LocalQualificationUnitResponse! @authenticatedAsTeacher
+        "Teacher: add units of another qualification's peruste to OSSI perusteet."
+        addUnitsFromOtherQualification(perusteId: ID!, unitIds: [ID!]!, qualificationIds: [ID!]!): AddUnitsFromOtherQualificationResponse! @authenticatedAsTeacher
+        "Teacher: remove a unit added from another qualification from OSSI perusteet (not while in use)."
+        removeUnitFromOtherQualification(id: ID!): LocalQualificationUnitResponse! @authenticatedAsTeacher
         changeProjectStatus(id: ID!, status: ProjectStatus!, studentId: ID!, teacherComment: String): ChangeProjectStatusResponse! @authenticatedAsTeacher
         updatePartOrder(unitId: ID!, partOrder: [ID!]!): GenericResponse! @authenticatedAsTeacher
         createProjectTag(name: String!): CreateProjectTagResponse! @authenticatedAsTeacher

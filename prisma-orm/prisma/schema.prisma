@@ -188,6 +188,12 @@ model QualificationUnit {
   scope                                 Int?
   // false: not offered here; hidden when choosing units. Set by teachers, never by the ePerusteet sync.
   isActive                              Boolean                                @default(true) @map("is_active")
+  // Paikallisesti tarjottava tutkinnon osa created in OSSI (negative id), not from ePerusteet.
+  isLocal                               Boolean                                @default(false) @map("is_local")
+  // Unit taken from another qualification's peruste (ePerusteet id and name of that peruste).
+  // The sync refreshes its name and osaamiset from that peruste.
+  borrowedFromPerusteId                 Int?                                   @map("borrowed_from_peruste_id")
+  borrowedFromName                      String?                                @map("borrowed_from_name") @db.VarChar(128)
   assignedQualificationUnitsForStudents AssignedQualificationUnitsForStudent[]
   mandatoryQualificationUnitsForTitle   MandatoryQualificationUnitsForTitle[]
   qualificationCompetenceRequirements   QualificationCompetenceRequirements[]
@@ -227,6 +233,9 @@ model QualificationUnitInQualification {
   scope               Int?
   // Mandatory for every student of the qualification (not only for one tutkintonimike).
   isMandatory         Boolean           @default(false) @map("is_mandatory")
+  // Added by a teacher (local unit or a unit from another qualification), not by ePerusteet;
+  // the sync keeps these links.
+  isAdded             Boolean           @default(false) @map("is_added")
   qualification       Qualification     @relation(fields: [qualificationId], references: [id], onDelete: Cascade)
   qualificationUnit   QualificationUnit @relation(fields: [qualificationUnitId], references: [id], onDelete: Cascade)
 
