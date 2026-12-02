@@ -3,6 +3,15 @@ import { ProjectReturnNotification, ProjectStatusChangeNotification, ProjectUpda
 export const notificationSubscriberHandler = async (notificationPayload) => {
     const { recipients, notification } = JSON.parse(notificationPayload);
 
+    // A cancelled return: the teachers' notifications of it are read, as there is nothing to review.
+    if (notification.type == "ProjectReturnCancelled") {
+        await ProjectReturnNotification.updateMany(
+            { projectId: Number(notification.projectId), returnerStudentId: String(notification.returnerStudentId), hasBeenRead: false },
+            { hasBeenRead: true },
+        );
+        return;
+    }
+
     let notifications;
 
     if (notification.type == "ProjectReturn") {

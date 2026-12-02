@@ -107,3 +107,24 @@ test("notification readiness returns 503 when dependency check fails", async () 
     assert.equal(response.body.ok, false);
     assert.equal(response.body.service, "notification-server");
 });
+
+test("a cancelled return marks the teachers' notifications of it read", async () => {
+    const calls: any[] = [];
+    const original = ProjectReturnNotification.updateMany;
+    (ProjectReturnNotification as any).updateMany = async (filter: any, update: any) => {
+        calls.push({ filter, update });
+        return { modifiedCount: 1 };
+    };
+    try {
+        await notificationSubscriberHandler(JSON.stringify({
+            recipients: [],
+            notification: { type: "ProjectReturnCancelled", projectId: "19", returnerStudentId: 20 },
+        }));
+        assert.deepEqual(calls, [{
+            filter: { projectId: 19, returnerStudentId: "20", hasBeenRead: false },
+            update: { hasBeenRead: true },
+        }]);
+    } finally {
+        (ProjectReturnNotification as any).updateMany = original;
+    }
+});
