@@ -175,6 +175,15 @@ const ePerusteetUnits: Resolver<null, { perusteId: string }> = async (_, args, c
     return await context.dataSources.studentManagementAPI.getEPerusteetUnits(args.perusteId);
 }
 
+const worktimeEntries = async (_, args, context) => {
+    const { studentId, ...filters } = args;
+    return await context.dataSources.studentManagementAPI.getWorktimeEntries(studentId, filters);
+}
+
+const worktimeReminders = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getWorktimeReminders(args.studentId);
+}
+
 const legacyOssiEnabled = async (_, __, context) => {
     const response = await context.dataSources.studentManagementAPI.getLegacyOssiStatus();
     return response?.enabled === true;
@@ -218,6 +227,8 @@ export const Query = {
     ePerusteetQualifications,
     ePerusteetUnits,
     legacyOssiEnabled,
+    worktimeEntries,
+    worktimeReminders,
     legacyThemeDays,
     legacyProjects,
 }

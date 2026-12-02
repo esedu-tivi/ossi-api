@@ -147,6 +147,49 @@ const newLocal = `#graphql
         endDate: DateTime
         description: String
         id:ID
+        "Empty for general study time."
+        projectId: ID
+        "The project of the entry; empty for general study time. Given by worktimeEntries."
+        project: WorktimeProject
+        durationMinutes: Int
+    }
+
+    type WorktimeProject {
+        id: ID!
+        name: String
+    }
+
+    type WorktimeEntriesResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        "Newest first."
+        entries: [WorktimeEntry!]
+        totalMinutes: Int
+    }
+
+    "An open project of the student without worktime for some weekdays."
+    type WorktimeReminderProject {
+        projectId: ID!
+        name: String
+        lastEntryAt: DateTime
+        weekdaysWithoutWorktime: Int!
+    }
+
+    type WorktimeRemindersResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        "After how many weekdays the student is reminded; 0 or empty = no reminder."
+        reminderDays: Int
+        projects: [WorktimeReminderProject!]
+    }
+
+    type WorktimeReminderDaysResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        reminderDays: Int
     }
 
     "The teacher who reviewed a student's project."
@@ -773,8 +816,8 @@ const newLocal = `#graphql
     type WorktimeEntryResponse {
         success: Boolean!
         status: Int!
-        message: String!,
-        entry: WorktimeEntry!
+        message: String
+        entry: WorktimeEntry
     }
 
     type AssignedProjectSingleResponse { 
@@ -1094,6 +1137,10 @@ const newLocal = `#graphql
         ePerusteetUnits(perusteId: ID!): [EPerusteetUnit!]! @authenticatedAsTeacher
         "Teacher: is the import from the old OSSI in use (transition period)."
         legacyOssiEnabled: Boolean! @authenticatedAsTeacher
+        "A student's worktime entries: in a period, of one project, or only general study time (general: true)."
+        worktimeEntries(studentId: ID!, from: DateTime, to: DateTime, projectId: ID, general: Boolean): WorktimeEntriesResponse! @authenticated
+        "A student's open projects without worktime for the student's number of weekdays."
+        worktimeReminders(studentId: ID!): WorktimeRemindersResponse! @authenticated
         "Teacher: old OSSI theme days for an OSSI 2 unit. fresh: fetch from the old OSSI now."
         legacyThemeDays(unitId: ID!, fresh: Boolean): LegacyThemeDaysResponse! @authenticatedAsTeacher
         "Teacher: old OSSI projects for an OSSI 2 theme. fresh: fetch from the old OSSI now."
@@ -1179,7 +1226,10 @@ const newLocal = `#graphql
         assignProjectToStudent(studentId: ID! , projectId:ID! ): GenericResponse!  @authenticated
         updateStudentProject(studentId: ID! , projectId:ID!, update: UpdateStudentProjectInput!) : GenericResponse @authenticated
         unassignProjectFromStudent(studentId:ID! , projectId:ID!) : GenericResponse   @authenticated
-        createWorktimeEntry(studentId:ID! , projectId:ID!, entry: StudentWorktimeInput): WorktimeEntryResponse @authenticated
+        "Without projectId the entry is general study time."
+        createWorktimeEntry(studentId:ID! , projectId:ID, entry: StudentWorktimeInput): WorktimeEntryResponse @authenticated
+        "Teacher: after how many weekdays without worktime the student is reminded; 0 or null = no reminder."
+        setWorktimeReminderDays(studentId: ID!, days: Int): WorktimeReminderDaysResponse! @authenticatedAsTeacher
         deleteWorktimeEntry(id:ID!): WorktimeEntryResponse @authenticated
         markNotificationAsRead(id: ID!): MarkNotificationAsReadResponse! @authenticated
 

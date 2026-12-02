@@ -250,15 +250,19 @@ model QualificationUnitInQualification {
   @@map("qualification_units_in_qualifications")
 }
 
+// A worktime entry of a student: for a chosen project, or general study time without a
+// project (projectId empty).
 model WorktimeEntries {
   id                         Int                         @id @default(autoincrement())
   studentId                  Int                         @map("student_id")
-  projectId                  Int                         @map("project_id")
+  projectId                  Int?                        @map("project_id")
   startDate                  DateTime                    @map("start_date") @db.Timestamptz(6)
   endDate                    DateTime                    @map("end_date") @db.Timestamptz(6)
   description                String?
   AssignedProjectsForStudent AssignedProjectsForStudent? @relation(fields: [studentId, projectId], references: [studentId, projectId], onDelete: Cascade)
+  student                    Student                     @relation(fields: [studentId], references: [userId], onDelete: Cascade)
 
+  @@index([studentId, startDate])
   @@map("student_worktime_tracker")
 }
 
@@ -274,6 +278,9 @@ model Student {
   supervisedStudentsByJobSupervisors    SupervisedStudentsByJobSupervisor[]
   studentGroupId                        Int?
   internships                           Internship[]
+  worktimeEntries                       WorktimeEntries[]
+  /// After how many weekdays without worktime on an open project the student is reminded; null or 0 = no reminder.
+  worktimeReminderDays                  Int?                                   @default(2) @map("worktime_reminder_days")
 
   @@map("students")
 }

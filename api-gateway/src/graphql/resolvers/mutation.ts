@@ -125,6 +125,9 @@ const unassignProjectFromStudent = async (parent, args, context, info) => {
 const createWorktimeEntry = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.createWorktimeEntry(args)
 }
+const setWorktimeReminderDays = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.setWorktimeReminderDays(args.studentId, args.days ?? null)
+}
 const deleteWorktimeEntry = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.deleteWorktimeEntry(args)
 }
@@ -231,6 +234,7 @@ export const Mutation = {
     unassignProjectFromStudent,
     createWorktimeEntry,
     deleteWorktimeEntry,
+    setWorktimeReminderDays,
     markNotificationAsRead,
     assignTeachingProject,
     unassignTeachingProject,
