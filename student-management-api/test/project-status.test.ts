@@ -179,3 +179,29 @@ test('the review fields are returned with the student\'s projects', async () => 
   const list = await api.get(`/students/${student}/assigned_projects`).expect(200);
   assert.deepStrictEqual(list.body.assignedProjects[0].reviewedBy, reviewedBy);
 });
+
+test('a student can cancel only a project at work', async () => {
+  const unassign = (headers: object) => api.delete('/students/unassignProjectFromStudent').set(headers)
+    .send({ studentId: student, projectId: project }).expect(200);
+
+  for (const projectStatus of ['RETURNED', 'ACCEPTED', 'REJECTED'] as const) {
+    await setProject({ projectStatus });
+    const response = await unassign(authAs(student, 'STUDENT'));
+    assert.strictEqual(response.body.status, 400);
+    assert.ok(await assigned());
+  }
+
+  await setProject({ projectStatus: 'WORKING' });
+  await addWorktime();
+  const cancelled = await unassign(authAs(student, 'STUDENT'));
+  assert.strictEqual(cancelled.body.success, true);
+  assert.strictEqual(await prisma.assignedProjectsForStudent.count({ where: { studentId: student, projectId: project } }), 0);
+  assert.strictEqual(await prisma.worktimeEntries.count({ where: { studentId: student, projectId: project } }), 0);
+});
+
+test('a teacher can remove a project in any status', async () => {
+  await setProject({ projectStatus: 'ACCEPTED' });
+  const response = await api.delete('/students/unassignProjectFromStudent').set(authAs(teacher, 'TEACHER'))
+    .send({ studentId: student, projectId: project }).expect(200);
+  assert.strictEqual(response.body.success, true);
+});

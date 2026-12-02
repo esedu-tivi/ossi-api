@@ -523,7 +523,8 @@ router.delete("/unassignProjectFromStudent", async (req, res, next) => {
 
         const parsedStudentId = parseInt(studentId)
         const parsedProjectId = parseInt(projectId)
-        assertCanActForStudent(getRequester(req), parsedStudentId)
+        const requester = getRequester(req)
+        assertCanActForStudent(requester, parsedStudentId)
 
         await prisma.$transaction(async transaction => {
             const assignedProject = await transaction.assignedProjectsForStudent.findFirst({
@@ -534,6 +535,11 @@ router.delete("/unassignProjectFromStudent", async (req, res, next) => {
             })
             if (!assignedProject) {
                 throw new HttpError(404, `No assigned project found for student ${studentId} and project ${projectId}`)
+            }
+            // Cancelling deletes the plan, report and worktime entries, so a student can cancel
+            // only a project at work (e.g. one chosen by mistake); a teacher can remove any.
+            if (isStudent(requester) && (assignedProject.projectStatus ?? "WORKING") !== "WORKING") {
+                throw new HttpError(400, "Vain työn alla olevan projektin valinnan voi perua.")
             }
             await transaction.assignedProjectsForStudent.delete({
                 where: {
