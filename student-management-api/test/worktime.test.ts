@@ -194,3 +194,49 @@ test('only a teacher sets the reminder limit of a student', async () => {
   const off = await put(authAs(teacher, 'TEACHER'), null);
   assert.strictEqual(off.body.reminderDays, null);
 });
+
+const update = (id: number, change: object, headers = asStudent()) =>
+  api.put('/students/updateWorktimeEntry').set(headers).send({ id, entry: change }).expect(200);
+const remove = (id: number, headers = asStudent()) =>
+  api.delete('/students/deleteWorktimeEntry').set(headers).send({ id }).expect(200);
+
+test('an entry can be changed with the same checks as a new one', async () => {
+  const first = (await create({ projectId: project, entry: entry('2026-12-01T08:00:00Z', '2026-12-01T09:00:00Z') })).body.entry;
+  await create({ entry: entry('2026-12-01T10:00:00Z', '2026-12-01T11:00:00Z') });
+
+  // Changing within its own time does not overlap itself.
+  const changed = await update(first.id, entry('2026-12-01T08:15:00Z', '2026-12-01T09:30:00Z', 'Korjattu'));
+  assert.strictEqual(changed.body.success, true);
+  const saved = await prisma.worktimeEntries.findUniqueOrThrow({ where: { id: first.id } });
+  assert.deepStrictEqual([saved.startDate.toISOString(), saved.description, saved.projectId], ['2026-12-01T08:15:00.000Z', 'Korjattu', project]);
+
+  for (const wrong of [
+    entry('2026-12-01T09:00:00Z', '2026-12-01T08:00:00Z'),
+    entry('2026-12-01T08:00:00Z', '2026-12-01T09:00:00Z', ''),
+    entry('2026-12-01T08:00:00Z', '2026-12-01T10:30:00Z'), // overlaps the general entry
+  ]) {
+    assert.strictEqual((await update(first.id, wrong)).body.status, 400, JSON.stringify(wrong));
+  }
+  assert.strictEqual((await update(first.id, entry('2026-12-01T08:00:00Z', '2026-12-01T09:00:00Z'), authAs(other, 'STUDENT'))).body.status, 403);
+  assert.strictEqual((await update(999999, entry('2026-12-01T08:00:00Z', '2026-12-01T09:00:00Z'))).body.status, 404);
+});
+
+test('entries of a returned or accepted project cannot be changed or deleted', async () => {
+  const projectEntry = (await create({ projectId: project, entry: entry('2026-12-01T08:00:00Z', '2026-12-01T09:00:00Z') })).body.entry;
+  const generalEntry = (await create({ entry: entry('2026-12-01T10:00:00Z', '2026-12-01T11:00:00Z') })).body.entry;
+
+  for (const status of ['RETURNED', 'ACCEPTED']) {
+    await setStatus(project, status);
+    assert.strictEqual((await update(projectEntry.id, entry('2026-12-01T08:00:00Z', '2026-12-01T08:30:00Z'))).body.status, 400, status);
+    assert.strictEqual((await remove(projectEntry.id)).body.status, 400, status);
+  }
+  assert.ok(await prisma.worktimeEntries.findUnique({ where: { id: projectEntry.id } }));
+
+  // General study time is not part of a project and can be changed.
+  assert.strictEqual((await update(generalEntry.id, entry('2026-12-01T10:00:00Z', '2026-12-01T10:30:00Z'))).body.success, true);
+  assert.strictEqual((await remove(generalEntry.id)).body.success, true);
+
+  // Returned for corrections: the entries can be changed again.
+  await setStatus(project, 'REJECTED');
+  assert.strictEqual((await remove(projectEntry.id)).body.success, true);
+});

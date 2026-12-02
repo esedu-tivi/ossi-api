@@ -360,6 +360,11 @@ class StudentManagementAPI extends RESTDataSource {
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/students/createWorktimeEntry/`, { body: args }
         );
     }
+    async updateWorktimeEntry(args) {
+        return this.put(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/students/updateWorktimeEntry`, { body: args }
+        );
+    }
     async deleteWorktimeEntry(args) {
         return this.delete(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/students/deleteWorktimeEntry/`, { body: args }

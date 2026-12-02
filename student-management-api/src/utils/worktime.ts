@@ -38,10 +38,11 @@ const parseDate = (value: unknown, name: string) => {
 };
 
 /**
- * Checks a new entry and returns it ready to save. Throws an HttpError when the times are
+ * Checks an entry and returns it ready to save. Throws an HttpError when the times are
  * wrong, the entry overlaps another entry of the student, or the project is not open.
+ * excludeId: the entry being changed, which does not overlap itself.
  */
-export async function checkWorktimeEntry(studentId: number, projectId: number | null, entry: { startDate?: unknown, endDate?: unknown, description?: unknown }) {
+export async function checkWorktimeEntry(studentId: number, projectId: number | null, entry: { startDate?: unknown, endDate?: unknown, description?: unknown }, excludeId?: number) {
     const startDate = parseDate(entry.startDate, "aloitusaika");
     const endDate = parseDate(entry.endDate, "lopetusaika");
     if (endDate <= startDate) {
@@ -66,7 +67,7 @@ export async function checkWorktimeEntry(studentId: number, projectId: number | 
     }
 
     const overlapping = await prisma.worktimeEntries.findFirst({
-        where: { studentId, startDate: { lt: endDate }, endDate: { gt: startDate } },
+        where: { studentId, startDate: { lt: endDate }, endDate: { gt: startDate }, ...(excludeId !== undefined ? { id: { not: excludeId } } : {}) },
         select: { startDate: true, endDate: true },
     });
     if (overlapping) {
@@ -76,4 +77,19 @@ export async function checkWorktimeEntry(studentId: number, projectId: number | 
     }
 
     return { studentId, projectId, startDate, endDate, description };
+}
+
+/**
+ * An entry of a returned or accepted project stays as it is: it is part of what the teacher
+ * reviews. General study time can always be changed.
+ */
+export async function assertWorktimeEntryEditable(entry: { studentId: number, projectId: number | null }) {
+    if (entry.projectId == null) return;
+    const project = await prisma.assignedProjectsForStudent.findUnique({
+        where: { studentId_projectId: { studentId: entry.studentId, projectId: entry.projectId } },
+        select: { projectStatus: true },
+    });
+    if (project?.projectStatus === "RETURNED" || project?.projectStatus === "ACCEPTED") {
+        throw new HttpError(400, "Palautetun tai hyväksytyn projektin työaikaa ei voi muuttaa.");
+    }
 }
