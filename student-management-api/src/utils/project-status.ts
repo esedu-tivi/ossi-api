@@ -2,6 +2,7 @@
 //
 //   WORKING  → RETURNED   the student returns the project for review
 //   REJECTED → RETURNED   the student returns the corrected project again
+//   RETURNED → WORKING    the student cancels the return (before a teacher has reviewed it)
 //   RETURNED → ACCEPTED   a teacher accepts it
 //   RETURNED → REJECTED   a teacher returns it for corrections, with feedback
 //
@@ -60,7 +61,16 @@ export function statusChange(
         return { projectStatus: next, reviewedAt: new Date(), reviewedById };
     }
 
-    throw new HttpError(400, "Projektia ei voi palauttaa työn alle.");
+    if (next === "WORKING") {
+        if (from !== "RETURNED") {
+            throw new HttpError(400, from === "ACCEPTED"
+                ? "Hyväksyttyä projektia ei voi palauttaa työn alle."
+                : "Vain palautetun projektin palautuksen voi perua.");
+        }
+        return { projectStatus: next, returnedAt: null };
+    }
+
+    throw new HttpError(400, "Tuntematon projektin tila.");
 }
 
 const reviewMessage = (status: ProjectStatus) =>

@@ -75,7 +75,7 @@ test('returning saves the report and the return time', async () => {
 test('a returned or accepted project cannot be changed by the student', async () => {
   for (const projectStatus of ['RETURNED', 'ACCEPTED'] as const) {
     await setProject({ projectStatus, projectReport: '<p>Raportti</p>' });
-    for (const update of [{ projectReport: '<p>Muutettu</p>' }, { projectStatus: 'WORKING' }]) {
+    for (const update of [{ projectReport: '<p>Muutettu</p>' }, ...(projectStatus === 'ACCEPTED' ? [{ projectStatus: 'WORKING' }] : [])]) {
       const response = await save(update);
       assert.strictEqual(response.body.status, 400);
     }
@@ -133,10 +133,27 @@ test('the student can correct and return a project returned for corrections', as
   assert.deepStrictEqual([saved.projectStatus, saved.projectReport], ['RETURNED', '<p>Korjattu raportti</p>']);
 });
 
-test('a project cannot be put back to work', async () => {
-  await setProject({ projectStatus: 'REJECTED' });
+test('the student can cancel a return before the review', async () => {
+  await setProject({ projectStatus: 'RETURNED', returnedAt: new Date(), projectReport: '<p>Raportti</p>' });
   const response = await save({ projectStatus: 'WORKING' });
-  assert.strictEqual(response.body.status, 400);
+  assert.strictEqual(response.body.success, true);
+  const saved = await assigned();
+  assert.deepStrictEqual([saved.projectStatus, saved.returnedAt], ['WORKING', null]);
+
+  // Back at work, the project can be changed and returned again.
+  await addWorktime();
+  const changed = await save({ projectReport: '<p>Täydennetty</p>', projectStatus: 'RETURNED' });
+  assert.strictEqual(changed.body.success, true);
+  assert.strictEqual((await assigned()).projectReport, '<p>Täydennetty</p>');
+});
+
+test('an accepted project or one returned for corrections cannot be put back to work', async () => {
+  for (const projectStatus of ['ACCEPTED', 'REJECTED'] as const) {
+    await setProject({ projectStatus });
+    const response = await save({ projectStatus: 'WORKING' });
+    assert.strictEqual(response.body.status, 400);
+    assert.strictEqual((await assigned()).projectStatus, projectStatus);
+  }
 });
 
 test('a teacher accepting through updateStudentProject follows the same rules', async () => {

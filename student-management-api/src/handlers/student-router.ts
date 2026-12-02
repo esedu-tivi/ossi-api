@@ -691,7 +691,9 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
         delete updateFields.projectStatus
         const changesStatus = nextStatus !== undefined && nextStatus !== current.projectStatus
 
-        if (isStudent(requester) && isLockedForStudent(current.projectStatus) && (changesStatus || Object.keys(updateFields).length)) {
+        // A returned project can be taken back to work; otherwise it stays as it is until reviewed.
+        const cancelsReturn = current.projectStatus === "RETURNED" && nextStatus === "WORKING"
+        if (isStudent(requester) && isLockedForStudent(current.projectStatus) && !cancelsReturn && (changesStatus || Object.keys(updateFields).length)) {
             throw new HttpError(400, "Palautettua tai hyväksyttyä projektia ei voi muokata.")
         }
 
@@ -720,7 +722,7 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
                     returnerStudentId: studentId
                 }
             });
-        } else if (changesStatus) {
+        } else if (changesStatus && (nextStatus === "ACCEPTED" || nextStatus === "REJECTED")) {
             publishNotification(reviewNotification(parsedStudentId, parsedProjectId, nextStatus, updated.teacherComment))
         }
 
