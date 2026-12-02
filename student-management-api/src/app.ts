@@ -14,12 +14,14 @@ import { WorkplaceRouter } from './handlers/workplace-router.js';
 import { InternshipRouter } from './handlers/internship-router.js';
 import { JobSupervisorRouter } from './handlers/job-supervisor-router.js';
 import { LegacyOssiRouter } from './handlers/legacy-ossi-router.js';
+import { WorktimeRouter } from './handlers/worktime-router.js';
 
 const app = express();
 
 app.use(json());
 
 app.use("/students", StudentRouter);
+app.use("/worktime", WorktimeRouter);
 app.use("/teachers", TeacherRouter);
 app.use("/qualification/projects/tags", ProjectTagsRouter)
 app.use("/qualification/projects", ProjectsRouter);

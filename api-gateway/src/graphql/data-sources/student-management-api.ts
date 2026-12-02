@@ -366,6 +366,29 @@ class StudentManagementAPI extends RESTDataSource {
         );
     }
 
+    async getWorktimeEntries(studentId, filters: { from?: Date, to?: Date, projectId?: string, general?: boolean }) {
+        const params = new URLSearchParams();
+        if (filters.from) params.set("from", new Date(filters.from).toISOString());
+        if (filters.to) params.set("to", new Date(filters.to).toISOString());
+        if (filters.projectId) params.set("projectId", String(filters.projectId));
+        if (filters.general) params.set("general", "true");
+        return this.get(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/worktime/students/${studentId}/entries`, { params }
+        );
+    }
+
+    async getWorktimeReminders(studentId) {
+        return this.get(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/worktime/students/${studentId}/reminders`
+        );
+    }
+
+    async setWorktimeReminderDays(studentId, days) {
+        return this.put(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/worktime/students/${studentId}/reminder-days`, { body: { days } }
+        );
+    }
+
     async assignTeachingProject(args) {
         return this.post(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/teachers/${args.userId}/assignTeachingProject`, { body: args }

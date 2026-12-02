@@ -12,6 +12,7 @@ import { findCurrentQualification } from "../eperusteet/sync.js";
 import { DEFAULT_STUDENT_EDUCATION_CODE } from "../eperusteet/config.js";
 import { assertCanActForStudent, getRequester, isStudent } from "../utils/requester.js";
 import { isLockedForStudent, reviewNotification, statusChange, type ProjectStatus } from "../utils/project-status.js";
+import { checkWorktimeEntry } from "../utils/worktime.js";
 
 const router = express.Router();
 
@@ -560,57 +561,32 @@ router.delete("/unassignProjectFromStudent", async (req, res, next) => {
     }
 })
 
+// A worktime entry for a project, or general study time when projectId is not given (#66).
 router.post("/createWorktimeEntry", async (req, res, next) => {
-    const data = req.body
-
-    const { studentId, projectId } = data
-    const requiredFields = ["studentId", "projectId"]
-    const missingFields = checkRequiredFields(data, requiredFields)
     try {
-        if (!data.entry) {
+        const { studentId, projectId, entry } = req.body ?? {}
+        checkIds({ studentId }, NeededType.NUMBER)
+        const general = projectId === undefined || projectId === null || projectId === ""
+        if (!general) checkIds({ projectId }, NeededType.NUMBER)
+        if (!entry) {
             throw new HttpError(400, "missing entry object")
         }
 
-        const requiredEntryFields = ["startDate", "endDate", "description"]
-        const missingEntryFields = checkRequiredFields(data.entry, requiredEntryFields)
-
-        if (missingFields.length) {
-            throw new HttpError(400, `missing fields: ${missingFields}`)
-        }
-        if (missingEntryFields.length) {
-            throw new HttpError(400, `missing entry object fields: ${missingEntryFields}`)
-        }
-
-        checkIds({ studentId, projectId }, NeededType.NUMBER)
-
         const parsedStudentId = parseInt(studentId)
-        const parsedProjectId = parseInt(projectId)
         assertCanActForStudent(getRequester(req), parsedStudentId)
 
-        const student = await prisma.user.findFirst({ where: { id: parsedStudentId } })
+        const student = await prisma.student.findUnique({ where: { userId: parsedStudentId } })
         if (!student) {
             throw new HttpError(404, "student not found")
         }
 
-        const project = await prisma.qualificationProject.findFirst({ where: { id: parsedProjectId } })
-        if (!project) {
-            throw new HttpError(404, "project not found")
-        }
-
-        const newEntry = await prisma.worktimeEntries.create({
-            data: {
-                studentId: parsedStudentId,
-                projectId: parsedProjectId,
-                startDate: data.entry.startDate,
-                endDate: data.entry.endDate,
-                description: data.entry.description,
-            }
-        })
+        const data = await checkWorktimeEntry(parsedStudentId, general ? null : parseInt(projectId), entry)
+        const newEntry = await prisma.worktimeEntries.create({ data })
 
         res.json({
             status: 200,
             success: true,
-            message: `entered new work entry as ${JSON.stringify(newEntry)}`,
+            message: "Työaika kirjattu.",
             entry: newEntry
         })
     } catch (error) {
