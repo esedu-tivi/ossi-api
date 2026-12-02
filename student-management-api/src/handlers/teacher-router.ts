@@ -1,10 +1,28 @@
 import express, { type NextFunction, type Response } from "express";
 import { parseId } from "../utils/middleware.js";
+import { HttpError } from "../classes/HttpError.js";
+import { getRequester } from "../utils/requester.js";
 import prisma from "prisma-orm";
 import { type RequestWithId } from "../types.js";
 import { checkIds, NeededType } from "../utils/checkIds.js";
 import { projectCompetenceRequirementsInclude, toCompetenceRequirements } from "../utils/competenceRequirements.js";
 const router = express.Router();
+
+// A teacher changes only their own settings (followed groups, projects and tags, units
+// taught). Reading is allowed for all teachers. A request without a token comes from
+// inside the system (see utils/requester.ts).
+router.use("/:id", (req, _res, next) => {
+    if (req.method === "GET") return next();
+    try {
+        const requester = getRequester(req);
+        if (requester && (requester.type !== "TEACHER" || requester.id !== Number(req.params.id))) {
+            throw new HttpError(403, "Voit muuttaa vain omia asetuksiasi.");
+        }
+        next();
+    } catch (error) {
+        next(error);
+    }
+});
 
 interface RequestWithIdAndProjectId extends RequestWithId {
     body: {
