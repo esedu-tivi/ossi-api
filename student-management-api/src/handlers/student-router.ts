@@ -7,9 +7,10 @@ import type { enumAssignedProjectsForStudentsProjectStatus, enumStudentsQualific
 import { HttpError } from "../classes/HttpError.js";
 import { checkRequiredFields } from "../utils/checkRequiredFields.js";
 import { checkIds, NeededType } from "../utils/checkIds.js";
-import { redisPublisher } from "../redis.js";
+import { publishNotification } from "../redis.js";
 import { findCurrentQualification } from "../eperusteet/sync.js";
 import { DEFAULT_STUDENT_EDUCATION_CODE } from "../eperusteet/config.js";
+import { assertCanActForStudent, getRequester, isStudent } from "../utils/requester.js";
 
 const router = express.Router();
 
@@ -28,6 +29,9 @@ interface RequestWithUpdateStudentProjectBody extends Request {
             projectPlan?: string
             projectReport?: string
             projectStatus?: enumAssignedProjectsForStudentsProjectStatus
+            teacherComment?: string
+            startDate?: string
+            deadlineDate?: string
         }
     }
 }
@@ -437,6 +441,7 @@ router.post("/assignProjectToStudent", async (req: RequestWithAssignProjectToStu
 
         const parsedStudentId = parseInt(studentId)
         const parsedProjectId = parseInt(projectId)
+        assertCanActForStudent(getRequester(req), parsedStudentId)
 
         const student = await prisma.student.findUnique({ where: { userId: parsedStudentId } })
 
@@ -506,6 +511,7 @@ router.delete("/unassignProjectFromStudent", async (req, res, next) => {
 
         const parsedStudentId = parseInt(studentId)
         const parsedProjectId = parseInt(projectId)
+        assertCanActForStudent(getRequester(req), parsedStudentId)
 
         await prisma.$transaction(async transaction => {
             const assignedProject = await transaction.assignedProjectsForStudent.findFirst({
@@ -561,6 +567,7 @@ router.post("/createWorktimeEntry", async (req, res, next) => {
 
         const parsedStudentId = parseInt(studentId)
         const parsedProjectId = parseInt(projectId)
+        assertCanActForStudent(getRequester(req), parsedStudentId)
 
         const student = await prisma.user.findFirst({ where: { id: parsedStudentId } })
         if (!student) {
@@ -594,15 +601,17 @@ router.post("/createWorktimeEntry", async (req, res, next) => {
 })
 
 router.delete("/deleteWorktimeEntry", async (req, res, next) => {
-    const { id } = req.body
-    checkIds({ id }, NeededType.NUMBER)
-    const parsedId = parseInt(id)
     try {
+        const { id } = req.body
+        checkIds({ id }, NeededType.NUMBER)
+        const parsedId = parseInt(id)
+        const requester = getRequester(req)
         const entry = await prisma.$transaction(async transaction => {
             const entry = await transaction.worktimeEntries.findUnique({ where: { id: parsedId } })
             if (!entry) {
                 throw new HttpError(404, `No entry found ${parsedId}`)
             }
+            assertCanActForStudent(requester, entry.studentId)
             await transaction.worktimeEntries.delete({ where: { id: parsedId } })
             return entry
         })
@@ -624,8 +633,25 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
 
         checkIds({ studentId, projectId }, NeededType.NUMBER)
 
+        const requester = getRequester(req)
+        assertCanActForStudent(requester, Number(studentId))
+
+        // Fields a student may change in their own project; a teacher may also change the rest.
+        const studentFields = ["projectPlan", "projectReport", "projectStatus"]
+        const allowedFields = isStudent(requester)
+            ? studentFields
+            : [...studentFields, "teacherComment", "startDate", "deadlineDate"]
         const updateFields = Object.fromEntries(
-            Object.entries(update).filter(([_, entry]) => entry !== undefined))
+            Object.entries(update ?? {}).filter(([_, entry]) => entry !== undefined))
+
+        const notAllowed = Object.keys(updateFields).filter(field => !allowedFields.includes(field))
+        if (notAllowed.length) {
+            throw new HttpError(403, `Ei oikeutta muuttaa kenttiä: ${notAllowed.join(", ")}`)
+        }
+        // Accepting and returning for corrections is done by a teacher (changeProjectStatus).
+        if (isStudent(requester) && (updateFields.projectStatus === "ACCEPTED" || updateFields.projectStatus === "REJECTED")) {
+            throw new HttpError(403, "Opiskelija ei voi hyväksyä tai hylätä projektia.")
+        }
 
         const teachersByQualificationProject = await prisma.teacher.findMany({
             where: {
@@ -675,14 +701,14 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
         console.log('teacher userIds who will receive notification:', teacherIds)
 
         if (updateFields.projectStatus == "RETURNED") {
-            redisPublisher.publish("notification", JSON.stringify({
+            publishNotification({
                 recipients: teacherIds,
                 notification: {
                     type: "ProjectReturn",
                     projectId: projectId,
                     returnerStudentId: studentId
                 }
-            }));
+            });
         }
 
         await prisma.assignedProjectsForStudent.update({
