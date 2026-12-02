@@ -1230,6 +1230,8 @@ const newLocal = `#graphql
         createWorktimeEntry(studentId:ID! , projectId:ID, entry: StudentWorktimeInput): WorktimeEntryResponse @authenticated
         "Teacher: after how many weekdays without worktime the student is reminded; 0 or null = no reminder."
         setWorktimeReminderDays(studentId: ID!, days: Int): WorktimeReminderDaysResponse! @authenticatedAsTeacher
+        "Changes the times and description of an entry; its project stays."
+        updateWorktimeEntry(id: ID!, entry: StudentWorktimeInput!): WorktimeEntryResponse @authenticated
         deleteWorktimeEntry(id:ID!): WorktimeEntryResponse @authenticated
         markNotificationAsRead(id: ID!): MarkNotificationAsReadResponse! @authenticated
 

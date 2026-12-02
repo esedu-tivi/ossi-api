@@ -12,7 +12,7 @@ import { findCurrentQualification } from "../eperusteet/sync.js";
 import { DEFAULT_STUDENT_EDUCATION_CODE } from "../eperusteet/config.js";
 import { assertCanActForStudent, getRequester, isStudent } from "../utils/requester.js";
 import { isLockedForStudent, reviewNotification, statusChange, type ProjectStatus } from "../utils/project-status.js";
-import { checkWorktimeEntry } from "../utils/worktime.js";
+import { assertWorktimeEntryEditable, checkWorktimeEntry } from "../utils/worktime.js";
 
 const router = express.Router();
 
@@ -594,6 +594,38 @@ router.post("/createWorktimeEntry", async (req, res, next) => {
     }
 })
 
+// Changes the times and description of an entry; its project stays (#59).
+router.put("/updateWorktimeEntry", async (req, res, next) => {
+    try {
+        const { id, entry } = req.body ?? {}
+        checkIds({ id }, NeededType.NUMBER)
+        if (!entry) {
+            throw new HttpError(400, "missing entry object")
+        }
+        const current = await prisma.worktimeEntries.findUnique({ where: { id: parseInt(id) } })
+        if (!current) {
+            throw new HttpError(404, "Kirjausta ei löytynyt.")
+        }
+        assertCanActForStudent(getRequester(req), current.studentId)
+        await assertWorktimeEntryEditable(current)
+
+        const { startDate, endDate, description } = await checkWorktimeEntry(current.studentId, current.projectId, entry, current.id)
+        const updated = await prisma.worktimeEntries.update({
+            where: { id: current.id },
+            data: { startDate, endDate, description },
+        })
+
+        res.json({
+            status: 200,
+            success: true,
+            message: "Kirjaus päivitetty.",
+            entry: updated
+        })
+    } catch (error) {
+        next(error)
+    }
+})
+
 router.delete("/deleteWorktimeEntry", async (req, res, next) => {
     try {
         const { id } = req.body
@@ -606,6 +638,7 @@ router.delete("/deleteWorktimeEntry", async (req, res, next) => {
                 throw new HttpError(404, `No entry found ${parsedId}`)
             }
             assertCanActForStudent(requester, entry.studentId)
+            await assertWorktimeEntryEditable(entry)
             await transaction.worktimeEntries.delete({ where: { id: parsedId } })
             return entry
         })
