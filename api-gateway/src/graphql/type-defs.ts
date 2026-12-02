@@ -149,6 +149,13 @@ const newLocal = `#graphql
         id:ID
     }
 
+    "The teacher who reviewed a student's project."
+    type ProjectReviewer {
+        id: ID!
+        firstName: String!
+        lastName: String!
+    }
+
     type AssignedProjects {
         projectId: ID
         projectStatus: ProjectStatus
@@ -157,6 +164,11 @@ const newLocal = `#graphql
         projectPlan: String
         projectReport: String
         teacherComment: String
+        "When the student last returned the project for review."
+        returnedAt: DateTime
+        "When a teacher last accepted the project or returned it for corrections."
+        reviewedAt: DateTime
+        reviewedBy: ProjectReviewer
         parentProject: QualificationProject
         worktimeEntries: [WorktimeEntry!]
     }
@@ -169,6 +181,11 @@ const newLocal = `#graphql
         projectPlan: String
         projectReport: String
         teacherComment: String
+        "When the student last returned the project for review."
+        returnedAt: DateTime
+        "When a teacher last accepted the project or returned it for corrections."
+        reviewedAt: DateTime
+        reviewedBy: ProjectReviewer
         parentProject: QualificationProject
         worktimeEntries: [WorktimeEntry!]
     }

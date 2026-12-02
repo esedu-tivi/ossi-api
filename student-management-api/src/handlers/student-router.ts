@@ -11,6 +11,7 @@ import { publishNotification } from "../redis.js";
 import { findCurrentQualification } from "../eperusteet/sync.js";
 import { DEFAULT_STUDENT_EDUCATION_CODE } from "../eperusteet/config.js";
 import { assertCanActForStudent, getRequester, isStudent } from "../utils/requester.js";
+import { isLockedForStudent, reviewNotification, statusChange, type ProjectStatus } from "../utils/project-status.js";
 
 const router = express.Router();
 
@@ -203,16 +204,25 @@ router.get("/:id/assigned_qualification_units", parseId, async (req: RequestWith
     }
 })
 
+const reviewerInclude = { select: { users: { select: { id: true, firstName: true, lastName: true } } } } as const
+
+const toReviewer = (reviewer: { users: { id: number, firstName: string, lastName: string } } | null) => reviewer?.users ?? null
+
 router.get("/:id/assigned_projects", parseId, async (req: RequestWithId, res) => {
     const foundAssignedProjects = await prisma.assignedProjectsForStudent.findMany({
         where: { studentId: req.id },
         include: {
             qualificationProjects: true,
-            worktimeEntries: true
+            worktimeEntries: true,
+            reviewedBy: reviewerInclude
         }
     })
 
-    const assignedProjects = foundAssignedProjects.map(({ qualificationProjects, ...rest }) => ({ ...rest, parentProject: qualificationProjects }))
+    const assignedProjects = foundAssignedProjects.map(({ qualificationProjects, reviewedBy, ...rest }) => ({
+        ...rest,
+        reviewedBy: toReviewer(reviewedBy),
+        parentProject: qualificationProjects
+    }))
 
     console.log("log from assigned_projects post ", { ...assignedProjects })
 
@@ -239,7 +249,8 @@ router.get("/:id/single_assigned_project/:projectId", parseId, async (req: Reque
                         studentId: req.id,
                         projectId: Number(projectId)
                     }
-                }
+                },
+                reviewedBy: reviewerInclude
             }
         })
 
@@ -249,6 +260,7 @@ router.get("/:id/single_assigned_project/:projectId", parseId, async (req: Reque
 
         const assignedProject = {
             ...foundAssignedProject,
+            reviewedBy: toReviewer(foundAssignedProject.reviewedBy),
             parentProject: foundAssignedProject.qualificationProjects
         }
         res.json({
@@ -627,6 +639,24 @@ router.delete("/deleteWorktimeEntry", async (req, res, next) => {
     }
 })
 
+/**
+ * Teachers of a student's project: teachers of the student's group and teachers of the
+ * project. (The earlier code also queried teachers by project tag, but only those who
+ * also teach the project, so the tag added no one.)
+ */
+async function teachersOfStudentProject(studentId: number, projectId: number) {
+    const teachers = await prisma.teacher.findMany({
+        where: {
+            OR: [
+                { studentGroups: { some: { students: { some: { userId: studentId } } } } },
+                { teachingQualificationProject: { some: { id: projectId } } },
+            ],
+        },
+        select: { userId: true },
+    })
+    return teachers.map(teacher => teacher.userId)
+}
+
 router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectBody, res, next) => {
     try {
         const { studentId, projectId, update } = req.body
@@ -648,59 +678,40 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
         if (notAllowed.length) {
             throw new HttpError(403, `Ei oikeutta muuttaa kenttiä: ${notAllowed.join(", ")}`)
         }
-        // Accepting and returning for corrections is done by a teacher (changeProjectStatus).
-        if (isStudent(requester) && (updateFields.projectStatus === "ACCEPTED" || updateFields.projectStatus === "REJECTED")) {
-            throw new HttpError(403, "Opiskelija ei voi hyväksyä tai hylätä projektia.")
+        const parsedStudentId = parseInt(studentId)
+        const parsedProjectId = parseInt(projectId)
+        const where = { studentId_projectId: { studentId: parsedStudentId, projectId: parsedProjectId } }
+        const current = await prisma.assignedProjectsForStudent.findUnique({ where })
+        if (!current) {
+            throw new HttpError(404, "Projektia ei ole valittu.")
         }
 
-        const teachersByQualificationProject = await prisma.teacher.findMany({
-            where: {
-                teachingQualificationProject: {
-                    some: { id: Number(projectId) }
-                }
-            }
+        // Saving with the current status (e.g. a student saving their work) is not a status change.
+        const nextStatus = updateFields.projectStatus as ProjectStatus | undefined
+        delete updateFields.projectStatus
+        const changesStatus = nextStatus !== undefined && nextStatus !== current.projectStatus
+
+        if (isStudent(requester) && isLockedForStudent(current.projectStatus) && (changesStatus || Object.keys(updateFields).length)) {
+            throw new HttpError(400, "Palautettua tai hyväksyttyä projektia ei voi muokata.")
+        }
+
+        let statusFields = {}
+        if (changesStatus) {
+            statusFields = statusChange(current, nextStatus, {
+                requester,
+                report: updateFields.projectReport,
+                teacherComment: updateFields.teacherComment ?? current.teacherComment,
+                worktimeEntries: await prisma.worktimeEntries.count({ where: { studentId: parsedStudentId, projectId: parsedProjectId } }),
+            })
+        }
+
+        const updated = await prisma.assignedProjectsForStudent.update({
+            where,
+            data: { ...updateFields, ...statusFields },
         })
 
-        const teachersByProjectTagFilter = await prisma.teacher.findMany({
-            where: {
-                projectTagFilter: {
-                    some: {
-                        qualificationProjectsTagsRelations: {
-                            some: {
-                                qualificationProjectId: Number(projectId)
-                            }
-                        }
-                    }
-                },
-                teachingQualificationProject: {
-                    some: { id: Number(projectId) }
-                }
-            }
-        })
-
-        const teachersByStudentGroup = await prisma.teacher.findMany({
-            where: {
-                studentGroups: {
-                    some: {
-                        students: {
-                            some: {
-                                userId: Number(studentId)
-                            }
-                        }
-                    }
-                }
-            }
-        })
-
-        const projectTagFilterUserIds = teachersByProjectTagFilter.map(teacher => teacher.userId)
-        const qualificationProjectUserIds = teachersByQualificationProject.map(teacher => teacher.userId)
-        const studentGroupUserIds = teachersByStudentGroup.map(teacher => teacher.userId)
-
-        const teacherIds = [...new Set([...projectTagFilterUserIds, ...qualificationProjectUserIds, ...studentGroupUserIds])]
-
-        console.log('teacher userIds who will receive notification:', teacherIds)
-
-        if (updateFields.projectStatus == "RETURNED") {
+        if (changesStatus && nextStatus === "RETURNED") {
+            const teacherIds = await teachersOfStudentProject(parsedStudentId, parsedProjectId)
             publishNotification({
                 recipients: teacherIds,
                 notification: {
@@ -709,17 +720,9 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
                     returnerStudentId: studentId
                 }
             });
+        } else if (changesStatus) {
+            publishNotification(reviewNotification(parsedStudentId, parsedProjectId, nextStatus, updated.teacherComment))
         }
-
-        await prisma.assignedProjectsForStudent.update({
-            where: {
-                studentId_projectId: {
-                    studentId: parseInt(studentId),
-                    projectId: parseInt(projectId)
-                }
-            },
-            data: updateFields
-        })
 
         res.json({
             status: 200,

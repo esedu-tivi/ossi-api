@@ -1,6 +1,8 @@
 import express, { type NextFunction, type Response } from "express";
 import { parseId } from "../utils/middleware.js";
 import { publishNotification } from "../redis.js";
+import { getRequester } from "../utils/requester.js";
+import { reviewNotification, statusChange, type ProjectStatus } from "../utils/project-status.js";
 import prisma, { enumAssignedProjectsForStudentsProjectStatus } from "prisma-orm";
 import { checkRequiredFields } from "../utils/checkRequiredFields.js";
 import { type RequestWithId } from "../types.js";
@@ -391,54 +393,36 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
     }
 })
 
+// A teacher accepts a returned project or returns it for corrections (see utils/project-status.ts).
 router.patch("/:id/change_status", parseId, async (req: RequestWithId, res: Response, next: NextFunction) => {
     try {
-        console.log('req.body', req.body)
-        const { status, studentId, teacherComment }: { status: enumAssignedProjectsForStudentsProjectStatus, studentId: string, teacherComment: string | null } = req.body
+        const { status, studentId, teacherComment }: { status: ProjectStatus, studentId: string, teacherComment?: string | null } = req.body
 
         checkIds({ studentId }, NeededType.NUMBER)
-
-        if (status === 'ACCEPTED' || status === 'REJECTED') {
-            const project = await prisma.assignedProjectsForStudent.update({
-                where: {
-                    studentId_projectId: {
-                        studentId: Number(studentId),
-                        projectId: req.id
-                    }
-                },
-                data: {
-                    projectStatus: status,
-                    teacherComment
-                }
-            })
-
-            const notificationPayload = {
-                recipients: [studentId],
-                notification: {
-                    type: "ProjectStatusChange",
-                    projectId: project.projectId,
-                    status: project.projectStatus,
-                    message: `Projektin palautus on ${status === 'ACCEPTED' ? 'hyväksytty' : 'hylätty'}`,
-                    teacherComment: project.teacherComment
-                }
-            };
-
-            publishNotification(notificationPayload);
-
-            return res.json({
-                status: 200,
-                success: true,
-                message: `Status changed to '${project.projectStatus}' ${project.teacherComment ? `with ${project.teacherComment} comment` : ''}`
-            })
-        }
-        else {
-            return res.json({
-                status: 400,
-                success: false,
-                message: 'status should only be accepted or rejected'
-            })
+        if (status !== "ACCEPTED" && status !== "REJECTED") {
+            throw new HttpError(400, "Tilan pitää olla ACCEPTED tai REJECTED.")
         }
 
+        const requester = getRequester(req)
+        const where = { studentId_projectId: { studentId: Number(studentId), projectId: req.id } }
+        const current = await prisma.assignedProjectsForStudent.findUnique({ where })
+        if (!current) {
+            throw new HttpError(404, "Opiskelija ei ole valinnut projektia.")
+        }
+
+        const statusFields = statusChange(current, status, { requester, teacherComment: teacherComment ?? undefined, worktimeEntries: 0 })
+        const project = await prisma.assignedProjectsForStudent.update({
+            where,
+            data: { ...statusFields, ...(teacherComment !== undefined ? { teacherComment } : {}) },
+        })
+
+        publishNotification(reviewNotification(project.studentId, project.projectId, status, project.teacherComment))
+
+        return res.json({
+            status: 200,
+            success: true,
+            message: `Status changed to '${project.projectStatus}'`
+        })
     }
     catch (error) {
         next(error)

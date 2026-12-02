@@ -1,4 +1,6 @@
 import prisma from "prisma-orm";
+import { randomUUID } from "node:crypto";
+import jwt from "jsonwebtoken";
 import { savePeruste } from "../src/eperusteet/sync.js";
 import type { ParsedPeruste } from "../src/eperusteet/parser.js";
 
@@ -61,3 +63,25 @@ export const writePartsAndProjectsTestBaseData = async (qualificationData: Quali
 
   await prisma.qualificationUnitPart.createMany({ data: initialParts });
 }
+
+/** A user for a test; delete it with deleteTestUsers. */
+export async function createTestUser(scope: 'STUDENT' | 'TEACHER' | 'JOB_SUPERVISOR') {
+  const user = await prisma.user.create({
+    data: {
+      firstName: 'Testi', lastName: scope, email: `${randomUUID()}@access.test`, phoneNumber: '-',
+      scope, oid: randomUUID(),
+    },
+  });
+  if (scope === 'STUDENT') await prisma.student.create({ data: { userId: user.id } });
+  if (scope === 'TEACHER') await prisma.teacher.create({ data: { userId: user.id } });
+  return user.id;
+}
+
+export async function deleteTestUsers(ids: number[]) {
+  await prisma.student.deleteMany({ where: { userId: { in: ids } } });
+  await prisma.teacher.deleteMany({ where: { userId: { in: ids } } });
+  await prisma.user.deleteMany({ where: { id: { in: ids } } });
+}
+
+/** Authorization header of a user, as the API gateway forwards it. */
+export const authAs = (id: number, type: string) => ({ Authorization: jwt.sign({ id, type }, 'test-secret') });
