@@ -382,6 +382,12 @@ class StudentManagementAPI extends RESTDataSource {
         );
     }
 
+    async getStudentGroups() {
+        return this.get(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/groups`
+        );
+    }
+
     async getWorktimeReminders(studentId) {
         return this.get(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/worktime/students/${studentId}/reminders`
