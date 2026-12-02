@@ -385,6 +385,9 @@ class StudentManagementAPI extends RESTDataSource {
     async getProjectsToReview(teacherId) {
         return this.get(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/review/teachers/${teacherId}/projects`
+    async getStudentGroups() {
+        return this.get(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/groups`
         );
     }
 

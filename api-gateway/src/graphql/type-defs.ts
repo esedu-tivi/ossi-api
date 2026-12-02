@@ -439,7 +439,17 @@ const newLocal = `#graphql
 
     type StudentGroup {
         id: ID!
+        "The group's name."
         groupId: String!
+        "Given by studentGroups."
+        studentCount: Int
+    }
+
+    type StudentGroupsResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        studentGroups: [StudentGroup!]
     }
 
     type QualificationUnitForTeacher {
@@ -1203,6 +1213,8 @@ const newLocal = `#graphql
         jobSupervisor(jobSupervisorId: ID!): JobSupervisorResponse! @authenticatedAsTeacher
         assignedTeachingProjects(teacherId: ID!): AssignedTeachingProjectsResponse! @authenticatedAsTeacher
         assignedStudentGroups(teacherId: ID!): AssignedStudentGroupsResponse! @authenticatedAsTeacher
+        "Teacher: all student groups, by name."
+        studentGroups: StudentGroupsResponse! @authenticatedAsTeacher
         teachingQualificationUnits(teacherId: ID!): TeachingQualificationUnitsResponse! @authenticatedAsTeacher
     }
 
