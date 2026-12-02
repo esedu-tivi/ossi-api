@@ -13,6 +13,7 @@ import { DEFAULT_STUDENT_EDUCATION_CODE } from "../eperusteet/config.js";
 import { assertCanActForStudent, getRequester, isStudent } from "../utils/requester.js";
 import { isLockedForStudent, reviewNotification, statusChange, type ProjectStatus } from "../utils/project-status.js";
 import { assertWorktimeEntryEditable, checkWorktimeEntry } from "../utils/worktime.js";
+import { teachersOfStudentProject } from "../utils/teacher-scope.js";
 
 const router = express.Router();
 
@@ -653,24 +654,6 @@ router.delete("/deleteWorktimeEntry", async (req, res, next) => {
         next(error)
     }
 })
-
-/**
- * Teachers of a student's project: teachers of the student's group and teachers of the
- * project. (The earlier code also queried teachers by project tag, but only those who
- * also teach the project, so the tag added no one.)
- */
-async function teachersOfStudentProject(studentId: number, projectId: number) {
-    const teachers = await prisma.teacher.findMany({
-        where: {
-            OR: [
-                { studentGroups: { some: { students: { some: { userId: studentId } } } } },
-                { teachingQualificationProject: { some: { id: projectId } } },
-            ],
-        },
-        select: { userId: true },
-    })
-    return teachers.map(teacher => teacher.userId)
-}
 
 router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectBody, res, next) => {
     try {

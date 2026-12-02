@@ -15,6 +15,7 @@ import { InternshipRouter } from './handlers/internship-router.js';
 import { JobSupervisorRouter } from './handlers/job-supervisor-router.js';
 import { LegacyOssiRouter } from './handlers/legacy-ossi-router.js';
 import { WorktimeRouter } from './handlers/worktime-router.js';
+import { ReviewRouter } from './handlers/review-router.js';
 import { GroupsRouter } from './handlers/groups-router.js';
 
 const app = express();
@@ -23,6 +24,7 @@ app.use(json());
 
 app.use("/students", StudentRouter);
 app.use("/worktime", WorktimeRouter);
+app.use("/review", ReviewRouter);
 app.use("/groups", GroupsRouter);
 app.use("/teachers", TeacherRouter);
 app.use("/qualification/projects/tags", ProjectTagsRouter)

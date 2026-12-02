@@ -159,6 +159,37 @@ const newLocal = `#graphql
         name: String
     }
 
+    "A returned project waiting for the teacher's review."
+    type ProjectToReview {
+        student: ProjectToReviewStudent!
+        project: WorktimeProject!
+        "The themes the project is in."
+        themes: [ProjectToReviewTheme!]!
+        returnedAt: DateTime
+        "Worktime logged to the project."
+        worktimeMinutes: Int!
+    }
+
+    type ProjectToReviewStudent {
+        id: ID!
+        firstName: String!
+        lastName: String!
+        groupName: String
+    }
+
+    type ProjectToReviewTheme {
+        id: ID!
+        name: String
+    }
+
+    type ProjectsToReviewResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        "Oldest return first."
+        projects: [ProjectToReview!]
+    }
+
     type WorktimeEntriesResponse {
         success: Boolean!
         status: Int!
@@ -1147,6 +1178,8 @@ const newLocal = `#graphql
         ePerusteetUnits(perusteId: ID!): [EPerusteetUnit!]! @authenticatedAsTeacher
         "Teacher: is the import from the old OSSI in use (transition period)."
         legacyOssiEnabled: Boolean! @authenticatedAsTeacher
+        "Teacher: returned projects of the teacher's students (groups, projects taught, followed tags), oldest first."
+        projectsToReview: ProjectsToReviewResponse! @authenticatedAsTeacher
         "A student's worktime entries: in a period, of one project, or only general study time (general: true)."
         worktimeEntries(studentId: ID!, from: DateTime, to: DateTime, projectId: ID, general: Boolean): WorktimeEntriesResponse! @authenticated
         "A student's open projects without worktime for the student's number of weekdays."

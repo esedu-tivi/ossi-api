@@ -180,6 +180,8 @@ const worktimeEntries = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.getWorktimeEntries(studentId, filters);
 }
 
+const projectsToReview = async (_, __, context) => {
+    return await context.dataSources.studentManagementAPI.getProjectsToReview(context.user?.id);
 const studentGroups = async (_, __, context) => {
     return await context.dataSources.studentManagementAPI.getStudentGroups();
 }
@@ -233,6 +235,7 @@ export const Query = {
     legacyOssiEnabled,
     worktimeEntries,
     worktimeReminders,
+    projectsToReview,
     studentGroups,
     legacyThemeDays,
     legacyProjects,
