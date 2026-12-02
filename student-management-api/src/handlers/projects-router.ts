@@ -1,6 +1,6 @@
 import express, { type NextFunction, type Response } from "express";
 import { parseId } from "../utils/middleware.js";
-import { redisPublisher } from "../redis.js";
+import { publishNotification } from "../redis.js";
 import prisma, { enumAssignedProjectsForStudentsProjectStatus } from "prisma-orm";
 import { checkRequiredFields } from "../utils/checkRequiredFields.js";
 import { type RequestWithId } from "../types.js";
@@ -350,7 +350,7 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
                     }
                 };
 
-                redisPublisher.publish('notification', JSON.stringify(notificationPayload));
+                publishNotification(notificationPayload);
             }
 
             const updatedProject = await transaction.qualificationProject.findFirst({
@@ -423,7 +423,7 @@ router.patch("/:id/change_status", parseId, async (req: RequestWithId, res: Resp
                 }
             };
 
-            redisPublisher.publish('notification', JSON.stringify(notificationPayload));
+            publishNotification(notificationPayload);
 
             return res.json({
                 status: 200,
