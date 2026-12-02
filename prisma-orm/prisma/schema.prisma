@@ -18,6 +18,12 @@ model AssignedProjectsForStudent {
   projectReport         String?                                       @map("project_report")
   teacherComment        String?                                       @map("teacher_comment")
   projectStatus         enumAssignedProjectsForStudentsProjectStatus? @default(WORKING) @map("project_status")
+  /// When the student last returned the project for review.
+  returnedAt            DateTime?                                     @map("returned_at") @db.Timestamptz(6)
+  /// When a teacher last accepted the project or returned it for corrections.
+  reviewedAt            DateTime?                                     @map("reviewed_at") @db.Timestamptz(6)
+  reviewedById          Int?                                          @map("reviewed_by_id")
+  reviewedBy            Teacher?                                      @relation("ReviewedStudentProjects", fields: [reviewedById], references: [userId], onDelete: SetNull)
   qualificationProjects QualificationProject                          @relation(fields: [projectId], references: [id], map: "fkey_projectId_studentProject")
   worktimeEntries       WorktimeEntries[]
   Student               Student?                                      @relation(fields: [studentUserId], references: [userId])
@@ -299,6 +305,7 @@ model Teacher {
   projectTagFilter             QualificationProjectTag[]
   studentGroups                StudentGroup[]
   studentInternships           Internship[]
+  reviewedStudentProjects      AssignedProjectsForStudent[] @relation("ReviewedStudentProjects")
 
   @@map("teachers")
 }

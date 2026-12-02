@@ -1,31 +1,17 @@
 // Students may only handle their own projects and worktime entries (issue #57).
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert';
-import { randomUUID } from 'node:crypto';
-import jwt from 'jsonwebtoken';
 import supertest from 'supertest';
 import prisma from 'prisma-orm';
 import app from '../src/app.js';
+import { authAs, createTestUser, deleteTestUsers } from './test-helper.js';
 
 const api = supertest(app);
 
 let own: number, other: number, teacher: number, supervisor: number, project: number;
 
-const token = (id: number, type: string) => jwt.sign({ id, type }, 'test-secret');
-const as = (id: number, type: string) => ({ Authorization: token(id, type) });
+const as = authAs;
 const asStudent = () => as(own, 'STUDENT');
-
-async function createUser(scope: 'STUDENT' | 'TEACHER' | 'JOB_SUPERVISOR') {
-  const user = await prisma.user.create({
-    data: {
-      firstName: 'Testi', lastName: scope, email: `${randomUUID()}@access.test`, phoneNumber: '-',
-      scope, oid: randomUUID(),
-    },
-  });
-  if (scope === 'STUDENT') await prisma.student.create({ data: { userId: user.id } });
-  if (scope === 'TEACHER') await prisma.teacher.create({ data: { userId: user.id } });
-  return user.id;
-}
 
 const assigned = (studentId: number) => prisma.assignedProjectsForStudent.findUniqueOrThrow({
   where: { studentId_projectId: { studentId, projectId: project } },
@@ -36,7 +22,7 @@ const entry = { startDate: '2026-12-01T08:00:00Z', endDate: '2026-12-01T10:00:00
 
 before(async () => {
   [own, other, teacher, supervisor] = await Promise.all([
-    createUser('STUDENT'), createUser('STUDENT'), createUser('TEACHER'), createUser('JOB_SUPERVISOR'),
+    createTestUser('STUDENT'), createTestUser('STUDENT'), createTestUser('TEACHER'), createTestUser('JOB_SUPERVISOR'),
   ]);
   project = (await prisma.qualificationProject.create({ data: { name: 'Oikeustesti', duration: 5, isActive: true } })).id;
 });
@@ -52,9 +38,7 @@ after(async () => {
   const users = [own, other, teacher, supervisor];
   await prisma.assignedProjectsForStudent.deleteMany({ where: { projectId: project } });
   await prisma.qualificationProject.delete({ where: { id: project } });
-  await prisma.student.deleteMany({ where: { userId: { in: users } } });
-  await prisma.teacher.deleteMany({ where: { userId: { in: users } } });
-  await prisma.user.deleteMany({ where: { id: { in: users } } });
+  await deleteTestUsers(users);
   await prisma.$disconnect();
 });
 
@@ -80,23 +64,27 @@ test('a student cannot change the teacher\'s fields', async () => {
     const response = await update(asStudent(), own, change);
     assert.strictEqual(response.body.status, 403);
   }
-  const project = await assigned(own);
-  assert.strictEqual(project.teacherComment, null);
-  assert.strictEqual(project.deadlineDate, null);
+  const saved = await assigned(own);
+  assert.strictEqual(saved.teacherComment, null);
+  assert.strictEqual(saved.deadlineDate, null);
 });
 
 test('a student can write and return their own project', async () => {
+  await prisma.worktimeEntries.create({ data: { studentId: own, projectId: project, ...entry } });
   const response = await update(asStudent(), own, { projectPlan: 'Suunnitelma', projectReport: 'Raportti', projectStatus: 'RETURNED' });
   assert.strictEqual(response.body.success, true);
-  const project = await assigned(own);
-  assert.deepStrictEqual([project.projectPlan, project.projectReport, project.projectStatus], ['Suunnitelma', 'Raportti', 'RETURNED']);
+  const saved = await assigned(own);
+  assert.deepStrictEqual([saved.projectPlan, saved.projectReport, saved.projectStatus], ['Suunnitelma', 'Raportti', 'RETURNED']);
 });
 
 test('a teacher can accept a project with feedback', async () => {
+  await prisma.assignedProjectsForStudent.update({
+    where: { studentId_projectId: { studentId: own, projectId: project } }, data: { projectStatus: 'RETURNED' },
+  });
   const response = await update(as(teacher, 'TEACHER'), own, { projectStatus: 'ACCEPTED', teacherComment: 'Hyvä' });
   assert.strictEqual(response.body.success, true);
-  const project = await assigned(own);
-  assert.deepStrictEqual([project.projectStatus, project.teacherComment], ['ACCEPTED', 'Hyvä']);
+  const saved = await assigned(own);
+  assert.deepStrictEqual([saved.projectStatus, saved.teacherComment], ['ACCEPTED', 'Hyvä']);
 });
 
 test('a job supervisor cannot update a student\'s project', async () => {
