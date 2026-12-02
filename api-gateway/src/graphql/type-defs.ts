@@ -314,7 +314,10 @@ const newLocal = `#graphql
     type ProjectReturnNotification {
         id: ID!
         project: QualificationProject!
+        "The student who returned the project."
         projectSubmitterStudentId: ID!
+        "The student who returned the project, with name and group."
+        student: ProjectToReviewStudent
         hasBeenRead: Boolean!
         time: DateTime!
     }

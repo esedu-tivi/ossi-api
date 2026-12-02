@@ -42,9 +42,10 @@ router.get("/:id", async (req, res) => {
 router.get("/", async (req, res) => {
     const user = jsonwebtoken.decode(req.headers.authorization) as any;
 
+    // Newest first.
     const notifications = await Notification.find({
         recipient: user.id
-    });
+    }).sort({ time: -1 });
 
     return res.json({
         success: true,

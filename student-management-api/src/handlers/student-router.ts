@@ -720,6 +720,16 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
                     returnerStudentId: studentId
                 }
             });
+        } else if (changesStatus && nextStatus === "WORKING") {
+            // The return was cancelled: the teachers' notifications of it are marked read.
+            publishNotification({
+                recipients: [],
+                notification: {
+                    type: "ProjectReturnCancelled",
+                    projectId: parsedProjectId,
+                    returnerStudentId: parsedStudentId
+                }
+            });
         } else if (changesStatus && (nextStatus === "ACCEPTED" || nextStatus === "REJECTED")) {
             publishNotification(reviewNotification(parsedStudentId, parsedProjectId, nextStatus, updated.teacherComment))
         }
