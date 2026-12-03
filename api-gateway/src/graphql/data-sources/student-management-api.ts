@@ -388,6 +388,24 @@ class StudentManagementAPI extends RESTDataSource {
         );
     }
 
+    async getQuiz(projectId) {
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/quiz`);
+    }
+
+    async saveQuiz({ projectId, ...body }) {
+        return this.put(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/quiz`, { body });
+    }
+
+    async submitQuizAttempt({ projectId, answers }) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/quiz/attempts`, { body: { answers } });
+    }
+
+    async getQuizAttempts(projectId, studentId?: string) {
+        const params = new URLSearchParams();
+        if (studentId) params.set("studentId", String(studentId));
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/quiz/attempts`, { params });
+    }
+
     async getStudentCompetences(studentId, unitId?: string) {
         const params = new URLSearchParams();
         if (unitId) params.set("unitId", String(unitId));

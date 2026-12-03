@@ -21,6 +21,19 @@ interface ProjectBody {
     competenceRequirements: [string],
     tags: [string],
     isActive: boolean
+    /** NORMAL when not given (issue #82). */
+    type?: string
+}
+
+const PROJECT_TYPES = ["NORMAL", "QUICK_TEST", "GROUP", "TEST", "EXTERNAL"] as const;
+
+/** The project's type from a request, or undefined when not given. */
+function projectType(value: unknown) {
+    if (value === undefined || value === null) return undefined;
+    if (!PROJECT_TYPES.includes(value as typeof PROJECT_TYPES[number])) {
+        throw new HttpError(400, "Tuntematon projektin tyyppi.");
+    }
+    return value as typeof PROJECT_TYPES[number];
 }
 
 router.get("/", async (req, res, next) => {
@@ -133,6 +146,7 @@ router.post("/", async (req, res, next) => {
     try {
         const createdProject = await prisma.$transaction(async (transaction) => {
             const project: ProjectBody = req.body
+            const type = projectType(project.type) ?? "NORMAL"
 
             const partsCount = await transaction.qualificationUnitPart.count({
                 where: {
@@ -171,6 +185,7 @@ router.post("/", async (req, res, next) => {
                     materials: project.materials,
                     duration: Number(project.duration),
                     isActive: project.isActive,
+                    type,
                     competenceRequirements: {
                         create: [...new Set(project.competenceRequirements.map(Number))]
                             .map(id => ({ qualificationCompetenceRequirementId: id }))
@@ -306,6 +321,7 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
                     materials: updatedProjectFields.materials,
                     duration: Number(updatedProjectFields.duration),
                     isActive: updatedProjectFields.isActive,
+                    ...(projectType(updatedProjectFields.type) ? { type: projectType(updatedProjectFields.type) } : {}),
                     parts: {
                         create: projectAddedToParts.map((id, index) => ({
                             qualificationUnitPartId: Number(id),

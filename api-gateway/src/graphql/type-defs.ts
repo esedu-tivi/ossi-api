@@ -130,6 +130,94 @@ const newLocal = `#graphql
         name: String!
     }
 
+    "The type of a project (issue #82)."
+    enum ProjectType {
+        NORMAL
+        QUICK_TEST
+        GROUP
+        TEST
+        EXTERNAL
+    }
+
+    "A quick test's question; isCorrect only for teachers."
+    type QuizOption {
+        id: ID!
+        text: String!
+        isCorrect: Boolean
+    }
+
+    type QuizQuestion {
+        id: ID!
+        text: String!
+        "Several right answers: choose all that apply."
+        multiple: Boolean!
+        options: [QuizOption!]!
+    }
+
+    type QuizResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        passPercent: Int
+        questions: [QuizQuestion!]
+    }
+
+    "One question of an attempt, with the texts as they were answered."
+    type QuizAttemptAnswer {
+        questionId: ID!
+        question: String!
+        chosen: [String!]!
+        correct: Boolean!
+    }
+
+    type QuizAttempt {
+        id: ID!
+        score: Int!
+        correctCount: Int!
+        questionCount: Int!
+        passed: Boolean!
+        answers: [QuizAttemptAnswer!]!
+        createdAt: DateTime!
+    }
+
+    type QuizAttemptResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        passPercent: Int
+        attempt: QuizAttempt
+    }
+
+    type QuizAttemptsResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        attempts: [QuizAttempt!]
+    }
+
+    type SaveQuizResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        questionCount: Int
+        passPercent: Int
+    }
+
+    input QuizOptionInput {
+        text: String!
+        isCorrect: Boolean
+    }
+
+    input QuizQuestionInput {
+        text: String!
+        options: [QuizOptionInput!]!
+    }
+
+    input QuizAnswerInput {
+        questionId: ID!
+        optionIds: [ID!]!
+    }
+
     type QualificationProject {
         id: ID!
         name: String!
@@ -141,6 +229,10 @@ const newLocal = `#graphql
         competenceRequirements: [VocationalCompetenceRequirementDescription!]!
         "Number of osaamiset linked to the project; 0 is shown to teachers as a gap (issue #80)."
         competenceCount: Int!
+        "How the project is done and checked (issue #82)."
+        type: ProjectType!
+        "A quick test is passed with at least this percentage of right answers."
+        passPercent: Int!
         tags: [QualificationProjectTag!]!
     }
 
@@ -1205,6 +1297,7 @@ const newLocal = `#graphql
     # --- Inputs ---
 
     input CreateProjectInput {
+        type: ProjectType
         name: String!
         description: String!
         materials: String!
@@ -1216,6 +1309,7 @@ const newLocal = `#graphql
     }
 
     input UpdateProjectInput {
+        type: ProjectType
         name: String
         description: String
         materials: String
@@ -1309,6 +1403,10 @@ const newLocal = `#graphql
         staff(role: TeacherRole, archived: Boolean): StaffResponse! @authenticatedAsTeacher
         "A student's acknowledged osaamiset and units; unitId limits to one unit."
         studentCompetences(studentId: ID!, unitId: ID): StudentCompetencesResponse! @authenticated
+        "A quick test's questions (issue #82); a teacher also sees the right answers."
+        quiz(projectId: ID!): QuizResponse! @authenticated
+        "A student's attempts at a quick test; a student's own without studentId."
+        quizAttempts(projectId: ID!, studentId: ID): QuizAttemptsResponse! @authenticated
         "Teacher: returned projects of the teacher's students (groups, projects taught, followed tags), oldest first."
         projectsToReview: ProjectsToReviewResponse! @authenticatedAsTeacher
         "A student's worktime entries: in a period, of one project, or only general study time (general: true)."
@@ -1405,6 +1503,8 @@ const newLocal = `#graphql
         "Without projectId the entry is general study time."
         createWorktimeEntry(studentId:ID! , projectId:ID, entry: StudentWorktimeInput): WorktimeEntryResponse @authenticated
         "Teacher or counselor: acknowledge osaamiset for a student. RECOGNITION needs a description, WORKPLACE the student's internship."
+        saveQuiz(projectId: ID!, passPercent: Int, questions: [QuizQuestionInput!]!): SaveQuizResponse! @authenticatedAsTeacher
+        submitQuizAttempt(projectId: ID!, answers: [QuizAnswerInput!]!): QuizAttemptResponse! @authenticatedAsStudent
         acknowledgeCompetences(studentId: ID!, competenceIds: [ID!]!, method: CompetenceMethod!, description: String, internshipId: ID, projectId: ID): AcknowledgeResponse! @authenticatedAsTeacher
         "Teacher or counselor: remove an osaaminen's acknowledgement."
         removeCompetenceAcknowledgement(studentId: ID!, competenceId: ID!): GenericResponse! @authenticatedAsTeacher

@@ -29,12 +29,16 @@ export const hasContent = (html: string | null | undefined) =>
 export function statusChange(
     current: Pick<AssignedProjectsForStudent, "projectStatus" | "projectReport" | "teacherComment">,
     next: ProjectStatus,
-    options: { requester: Requester | null, report?: string, teacherComment?: string, worktimeEntries: number },
+    options: { requester: Requester | null, report?: string, teacherComment?: string, worktimeEntries: number, projectType?: string },
 ) {
     const from = current.projectStatus ?? "WORKING";
     const isStudent = options.requester?.type === "STUDENT";
 
     if (next === "RETURNED") {
+        // A quick test is accepted by answering it (issue #82), not returned for review.
+        if (options.projectType === "QUICK_TEST") {
+            throw new HttpError(400, "Pikatesti hyväksytään vastaamalla kysymyksiin, ei palauttamalla.");
+        }
         if (from !== "WORKING" && from !== "REJECTED") {
             throw new HttpError(400, from === "RETURNED" ? "Projekti on jo palautettu." : "Hyväksyttyä projektia ei voi palauttaa.");
         }

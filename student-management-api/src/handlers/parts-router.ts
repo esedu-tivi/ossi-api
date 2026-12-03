@@ -65,6 +65,8 @@ router.get("/:id/projects", parseId, async (req: RequestWithId, res, next) => {
         materials: project.materials,
         duration: project.duration,
         isActive: project.isActive,
+        type: project.type,
+        passPercent: project.passPercent,
         competenceRequirements: toCompetenceRequirements(project.competenceRequirements),
         parts: project.parts.map(part => part.qualificationUnitParts)
     }));

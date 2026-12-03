@@ -134,6 +134,12 @@ model QualificationProject {
   materials                   String?
   duration                    Int?
   isActive                    Boolean?                             @map("is_active")
+  /// How the project is done and checked (issue #82).
+  type                        ProjectType                          @default(NORMAL)
+  /// A quick test is passed with at least this percentage of right answers.
+  passPercent                 Int                                  @default(80) @map("pass_percent")
+  quizQuestions               QuizQuestion[]
+  quizAttempts                QuizAttempt[]
   assignedProjectsForStudents AssignedProjectsForStudent[]
   parts                       QualificationProjectsPartsRelation[]
   tags                        QualificationProjectsTagsRelation[]
@@ -290,6 +296,7 @@ model Student {
 
   competences     StudentCompetence[]
   unitCompletions StudentQualificationUnitCompletion[]
+  quizAttempts    QuizAttempt[]
 
   @@map("students")
 }
@@ -475,4 +482,60 @@ model StudentQualificationUnitCompletion {
 
   @@unique([studentId, qualificationUnitId])
   @@map("student_qualification_unit_completions")
+}
+
+/// The type of a project (issue #82): a normal project returned for review, a quick test
+/// checked at once, a group work, a final test, or a task checked in another system.
+enum ProjectType {
+  NORMAL
+  QUICK_TEST
+  GROUP
+  TEST
+  EXTERNAL
+
+  @@map("enum_project_type")
+}
+
+/// A question of a quick test; it is answered right when exactly its right options are chosen.
+model QuizQuestion {
+  id        Int                  @id @default(autoincrement())
+  projectId Int                  @map("project_id")
+  orderIndex Int                 @map("order_index")
+  text      String
+  project   QualificationProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  options   QuizOption[]
+
+  @@index([projectId])
+  @@map("quiz_questions")
+}
+
+model QuizOption {
+  id         Int          @id @default(autoincrement())
+  questionId Int          @map("question_id")
+  orderIndex Int          @map("order_index")
+  text       String
+  isCorrect  Boolean      @default(false) @map("is_correct")
+  question   QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+  @@map("quiz_options")
+}
+
+/// A student's answers to a quick test. The answers are kept with the questions' texts, so an
+/// attempt still reads right after the teacher changes the questions.
+model QuizAttempt {
+  id            Int                  @id @default(autoincrement())
+  studentId     Int                  @map("student_id")
+  projectId     Int                  @map("project_id")
+  score         Int
+  correctCount  Int                  @map("correct_count")
+  questionCount Int                  @map("question_count")
+  passed        Boolean
+  answers       Json
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  student       Student              @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  project       QualificationProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, projectId])
+  @@map("quiz_attempts")
 }

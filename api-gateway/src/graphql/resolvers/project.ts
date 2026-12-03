@@ -17,7 +17,16 @@ const competenceCount: Resolver<ProjectParent, null> = async (parent, args, cont
     return ((await competenceRequirements(parent, args, context)) as unknown[]).length;
 }
 
+// Sources that leave out the type (issue #82) read it from the project.
+const projectField = (field: "type" | "passPercent", fallback: string | number): Resolver<ProjectParent & Record<string, unknown>, null> =>
+    async (parent, _, context) => {
+        if (parent[field] !== undefined && parent[field] !== null) return parent[field];
+        return (await context.dataSources.studentManagementAPI.getProject(parent.id))?.project?.[field] ?? fallback;
+    };
+
 export const QualificationProject = {
+    type: projectField("type", "NORMAL"),
+    passPercent: projectField("passPercent", 80),
     includedInQualificationUnitParts,
     competenceRequirements,
     competenceCount,
