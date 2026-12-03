@@ -388,6 +388,10 @@ class StudentManagementAPI extends RESTDataSource {
         );
     }
 
+    async convertLegacyLinks(dryRun: boolean) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/legacy-ossi/convert-links`, { body: { dryRun } });
+    }
+
     async getStaff(filters: { role?: string, archived?: boolean }) {
         const params = new URLSearchParams();
         if (filters.role) params.set("role", filters.role);
