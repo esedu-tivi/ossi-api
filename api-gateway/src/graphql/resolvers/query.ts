@@ -184,6 +184,10 @@ const projectsToReview = async (_, __, context) => {
     return await context.dataSources.studentManagementAPI.getProjectsToReview(context.user?.id);
 }
 
+const staff = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getStaff(args);
+}
+
 const studentGroups = async (_, __, context) => {
     return await context.dataSources.studentManagementAPI.getStudentGroups();
 }
@@ -239,6 +243,7 @@ export const Query = {
     worktimeReminders,
     projectsToReview,
     studentGroups,
+    staff,
     legacyThemeDays,
     legacyProjects,
 }

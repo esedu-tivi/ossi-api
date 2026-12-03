@@ -48,6 +48,10 @@ router.post("/", async (req, res) => {
             throw new HttpError(400)
         }
 
+        if (userData.archived) {
+            throw new HttpError(403, "Tunnuksesi ei ole käytössä. Ota yhteyttä OSSIn pääkäyttäjään.")
+        }
+
         res.json({
             status: 200,
             success: true,

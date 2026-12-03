@@ -313,6 +313,8 @@ model Teacher {
   studentGroups                StudentGroup[]
   studentInternships           Internship[]
   reviewedStudentProjects      AssignedProjectsForStudent[] @relation("ReviewedStudentProjects")
+  /// What the teacher may do (issue #75). A new staff member waits for approval (PENDING).
+  role                         TeacherRole               @default(PENDING)
 
   @@map("teachers")
 }
@@ -391,3 +393,16 @@ enum enumUsersScope {
 
   @@map("enum_users_scope")
 }
+
+/// A teacher's role (issue #75): ADMIN may also change the curriculum and give roles,
+/// TEACHER reviews projects, COUNSELOR (opo) follows students and edits HOKS, PENDING
+/// waits for an admin's approval and may do nothing.
+enum TeacherRole {
+  ADMIN
+  TEACHER
+  COUNSELOR
+  PENDING
+
+  @@map("enum_teacher_role")
+}
+

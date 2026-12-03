@@ -83,12 +83,13 @@ interface ParsedStudent {
     qualificationCompletion: enumStudentsQualificationCompletion;
 }
 
-type StudentWithUserAndGroup = Student & { users: User, group: StudentGroup };
+type StudentWithUserAndGroup = Student & { users: User, group: StudentGroup | null };
 
 const parseStudent = (student: StudentWithUserAndGroup): ParsedStudent | null => {
     const returnStudent: ParsedStudent = {
         id: student.users.id,
-        groupId: student.group.groupName || null,
+        // A student without a group (e.g. no group from Entra) has no group id.
+        groupId: student.group?.groupName || null,
         ...student.users,
         qualificationTitleId: student.qualificationTitleId,
         qualificationId: student.qualificationId,
@@ -98,19 +99,23 @@ const parseStudent = (student: StudentWithUserAndGroup): ParsedStudent | null =>
     return returnStudent || null;
 };
 
-router.get("/", async (req, res) => {
-    const students = await prisma.student.findMany({
-        include: {
-            group: true,
-            users: true
-        }
-    })
+router.get("/", async (req, res, next) => {
+    try {
+        const students = await prisma.student.findMany({
+            include: {
+                group: true,
+                users: true
+            }
+        })
 
-    res.json({
-        status: 200,
-        success: true,
-        students: students.map(student => (parseStudent(student)))
-    })
+        res.json({
+            status: 200,
+            success: true,
+            students: students.map(student => (parseStudent(student)))
+        })
+    } catch (error) {
+        next(error)
+    }
 })
 
 router.get("/:id", parseId, async (req: RequestWithId, res, next) => {

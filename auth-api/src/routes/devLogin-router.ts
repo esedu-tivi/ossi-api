@@ -43,6 +43,10 @@ router.post("/", async (req, res) => {
 
         console.warn(`[dev-login] Logged in ${email} without Microsoft authentication (development only).`);
 
+        if (userData.archived) {
+            throw new HttpError(403, "Tunnuksesi ei ole käytössä. Ota yhteyttä OSSIn pääkäyttäjään.")
+        }
+
         res.json({
             status: 200,
             success: true,
