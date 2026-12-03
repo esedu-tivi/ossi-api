@@ -294,12 +294,46 @@ const newLocal = `#graphql
         email: String!
     }
 
+    "A teacher's role: ADMIN also the curriculum and roles, TEACHER reviews projects, COUNSELOR (opo) follows students and edits HOKS, PENDING waits for approval."
+    enum TeacherRole {
+        ADMIN
+        TEACHER
+        COUNSELOR
+        PENDING
+    }
+
+    "A staff member and their role, for admins."
+    type StaffMember {
+        id: ID!
+        firstName: String!
+        lastName: String!
+        email: String!
+        role: TeacherRole!
+        "Rejected: cannot log in."
+        archived: Boolean!
+    }
+
+    type StaffResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        staff: [StaffMember!]
+    }
+
+    type StaffMemberResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        staff: StaffMember
+    }
+
     type Teacher implements User {
         id: ID!
         firstName: String!
         lastName: String!
         email: String!
         archived: Boolean!
+        role: TeacherRole
         teachingQualification: Qualification
         teachingQualificationTitle: QualificationTitle
     }
@@ -1181,6 +1215,8 @@ const newLocal = `#graphql
         ePerusteetUnits(perusteId: ID!): [EPerusteetUnit!]! @authenticatedAsTeacher
         "Teacher: is the import from the old OSSI in use (transition period)."
         legacyOssiEnabled: Boolean! @authenticatedAsTeacher
+        "Admin: teachers with their roles. archived: true for the rejected."
+        staff(role: TeacherRole, archived: Boolean): StaffResponse! @authenticatedAsTeacher
         "Teacher: returned projects of the teacher's students (groups, projects taught, followed tags), oldest first."
         projectsToReview: ProjectsToReviewResponse! @authenticatedAsTeacher
         "A student's worktime entries: in a period, of one project, or only general study time (general: true)."
@@ -1276,6 +1312,12 @@ const newLocal = `#graphql
         unassignProjectFromStudent(studentId:ID! , projectId:ID!) : GenericResponse   @authenticated
         "Without projectId the entry is general study time."
         createWorktimeEntry(studentId:ID! , projectId:ID, entry: StudentWorktimeInput): WorktimeEntryResponse @authenticated
+        "Admin: approve a waiting teacher or change a teacher's role."
+        setTeacherRole(teacherId: ID!, role: TeacherRole!): StaffMemberResponse! @authenticatedAsTeacher
+        "Admin: reject a teacher; they can no longer log in."
+        archiveTeacher(teacherId: ID!): StaffMemberResponse! @authenticatedAsTeacher
+        "Admin: undo a rejection; the teacher waits for approval again."
+        restoreTeacher(teacherId: ID!): StaffMemberResponse! @authenticatedAsTeacher
         "Teacher: after how many weekdays without worktime the student is reminded; 0 or null = no reminder."
         setWorktimeReminderDays(studentId: ID!, days: Int): WorktimeReminderDaysResponse! @authenticatedAsTeacher
         "Changes the times and description of an entry; its project stays."

@@ -64,8 +64,8 @@ export const writePartsAndProjectsTestBaseData = async (qualificationData: Quali
   await prisma.qualificationUnitPart.createMany({ data: initialParts });
 }
 
-/** A user for a test; delete it with deleteTestUsers. */
-export async function createTestUser(scope: 'STUDENT' | 'TEACHER' | 'JOB_SUPERVISOR') {
+/** A user for a test (a teacher is an admin unless a role is given); delete it with deleteTestUsers. */
+export async function createTestUser(scope: 'STUDENT' | 'TEACHER' | 'JOB_SUPERVISOR', role: 'ADMIN' | 'TEACHER' | 'COUNSELOR' | 'PENDING' = 'ADMIN') {
   const user = await prisma.user.create({
     data: {
       firstName: 'Testi', lastName: scope, email: `${randomUUID()}@access.test`, phoneNumber: '-',
@@ -73,7 +73,7 @@ export async function createTestUser(scope: 'STUDENT' | 'TEACHER' | 'JOB_SUPERVI
     },
   });
   if (scope === 'STUDENT') await prisma.student.create({ data: { userId: user.id } });
-  if (scope === 'TEACHER') await prisma.teacher.create({ data: { userId: user.id } });
+  if (scope === 'TEACHER') await prisma.teacher.create({ data: { userId: user.id, role } });
   return user.id;
 }
 

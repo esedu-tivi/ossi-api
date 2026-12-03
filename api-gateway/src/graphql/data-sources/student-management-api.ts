@@ -388,6 +388,25 @@ class StudentManagementAPI extends RESTDataSource {
         );
     }
 
+    async getStaff(filters: { role?: string, archived?: boolean }) {
+        const params = new URLSearchParams();
+        if (filters.role) params.set("role", filters.role);
+        if (filters.archived) params.set("archived", "true");
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/staff`, { params });
+    }
+
+    async setTeacherRole(teacherId, role) {
+        return this.put(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/staff/${teacherId}/role`, { body: { role } });
+    }
+
+    async archiveTeacher(teacherId) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/staff/${teacherId}/archive`);
+    }
+
+    async restoreTeacher(teacherId) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/staff/${teacherId}/restore`);
+    }
+
     async getStudentGroups() {
         return this.get(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/groups`

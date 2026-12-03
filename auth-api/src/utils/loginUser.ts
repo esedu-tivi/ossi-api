@@ -13,6 +13,13 @@ export interface LoginIdentity {
 }
 
 /**
+ * The emails of the first admins of a new installation (INITIAL_ADMIN_EMAILS, separated by
+ * commas). Other new staff wait for an admin's approval (issue #75).
+ */
+export const initialAdminEmails = () => (process.env.INITIAL_ADMIN_EMAILS ?? "")
+    .split(",").map(email => email.trim().toLowerCase()).filter(Boolean);
+
+/**
  * Returns the user for the identity, creating the user and their student or
  * teacher profile on the first login.
  */
@@ -73,7 +80,8 @@ export async function findOrCreateUser(identity: LoginIdentity) {
                     data: {
                         userId: createdUser.id,
                         teachingQualificationTitleId: null,
-                        teachingQualificationId: null
+                        teachingQualificationId: null,
+                        role: initialAdminEmails().includes(email.toLowerCase()) ? "ADMIN" : "PENDING",
                     }
                 })
             }
@@ -92,6 +100,10 @@ export async function findOrCreateUser(identity: LoginIdentity) {
             isSetUp: user.isSetUp,
             type: scope === enumUsersScope.STUDENT ? "STUDENT" : "TEACHER",
             scope,
+            /** A rejected user (issue #75) cannot log in. */
+            archived: user.archived === true,
+            /** For the user interface; the services read the role from the database. */
+            teacherRole: scope === enumUsersScope.TEACHER && profile && "role" in profile ? profile.role : null,
             profile
         };
     });

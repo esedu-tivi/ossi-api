@@ -17,15 +17,21 @@ import { LegacyOssiRouter } from './handlers/legacy-ossi-router.js';
 import { WorktimeRouter } from './handlers/worktime-router.js';
 import { ReviewRouter } from './handlers/review-router.js';
 import { GroupsRouter } from './handlers/groups-router.js';
+import { StaffRouter } from './handlers/staff-router.js';
+import { teacherRoleMiddleware } from './utils/teacher-roles.js';
 
 const app = express();
 
 app.use(json());
 
+// A teacher may do only what their role allows (issue #75).
+app.use(teacherRoleMiddleware);
+
 app.use("/students", StudentRouter);
 app.use("/worktime", WorktimeRouter);
 app.use("/review", ReviewRouter);
 app.use("/groups", GroupsRouter);
+app.use("/staff", StaffRouter);
 app.use("/teachers", TeacherRouter);
 app.use("/qualification/projects/tags", ProjectTagsRouter)
 app.use("/qualification/projects", ProjectsRouter);
