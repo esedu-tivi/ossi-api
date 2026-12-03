@@ -139,6 +139,8 @@ const newLocal = `#graphql
         isActive: Boolean!
         includedInQualificationUnitParts: [QualificationUnitPart!]!
         competenceRequirements: [VocationalCompetenceRequirementDescription!]!
+        "Number of osaamiset linked to the project; 0 is shown to teachers as a gap (issue #80)."
+        competenceCount: Int!
         tags: [QualificationProjectTag!]!
     }
 
