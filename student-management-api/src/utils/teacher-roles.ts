@@ -4,7 +4,7 @@
 //
 //   ADMIN      everything, also the curriculum (projects, themes, qualifications) and roles
 //   TEACHER    follows students, reviews projects, workplaces and internships
-//   COUNSELOR  (opo) follows all students and edits HOKS
+//   COUNSELOR  (opo) follows all students, edits HOKS and acknowledges osaamiset
 //   PENDING    waits for an admin's approval: only their own profile
 
 import type { NextFunction, Request, Response } from "express";
@@ -32,6 +32,8 @@ export const TEACHER_ROLE_RULES: Rule[] = [
     { methods: WRITE, path: /^\/legacy-ossi\//, roles: ADMIN },
     // Roles and approval of staff.
     { methods: ["GET", ...WRITE], path: /^\/staff(\/|$)/, roles: ADMIN },
+    // Acknowledging osaamiset and whole units (#61), also by counselors.
+    { methods: WRITE, path: /^\/competences\//, roles: ALL },
     // HOKS: the student's qualification title and units.
     { methods: WRITE, path: /^\/students\/\d+\/(qualification_title|assigned_qualification_units)(\/|$)/, roles: ALL },
     // The student's worktime reminder, and the teacher's own follow settings.

@@ -388,6 +388,28 @@ class StudentManagementAPI extends RESTDataSource {
         );
     }
 
+    async getStudentCompetences(studentId, unitId?: string) {
+        const params = new URLSearchParams();
+        if (unitId) params.set("unitId", String(unitId));
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/competences/students/${studentId}`, { params });
+    }
+
+    async acknowledgeCompetences({ studentId, ...body }) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/competences/students/${studentId}`, { body });
+    }
+
+    async removeCompetenceAcknowledgement(studentId, competenceId) {
+        return this.delete(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/competences/students/${studentId}/${competenceId}`);
+    }
+
+    async acknowledgeQualificationUnit({ studentId, qualificationUnitId, ...body }) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/competences/students/${studentId}/units/${qualificationUnitId}`, { body });
+    }
+
+    async removeQualificationUnitAcknowledgement(studentId, qualificationUnitId) {
+        return this.delete(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/competences/students/${studentId}/units/${qualificationUnitId}`);
+    }
+
     async convertLegacyLinks(dryRun: boolean) {
         return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/legacy-ossi/convert-links`, { body: { dryRun } });
     }

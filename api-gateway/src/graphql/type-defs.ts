@@ -302,6 +302,69 @@ const newLocal = `#graphql
         PENDING
     }
 
+    "How a student showed an osaaminen: with a project, recognised earlier competence, or in an internship."
+    enum CompetenceMethod {
+        PROJECT
+        RECOGNITION
+        WORKPLACE
+    }
+
+    type CompetenceAcknowledger {
+        id: ID!
+        firstName: String!
+        lastName: String!
+    }
+
+    "An osaaminen acknowledged for a student."
+    type StudentCompetence {
+        competenceRequirementId: ID!
+        "The osaaminen (ammattitaitovaatimus)."
+        competence: String
+        method: CompetenceMethod!
+        "E.g. the grounds of a recognition."
+        description: String
+        project: WorktimeProject
+        internship: CompetenceInternship
+        "Set when acknowledged with the whole unit."
+        unitCompletionId: ID
+        acknowledgedBy: CompetenceAcknowledger
+        acknowledgedAt: DateTime!
+    }
+
+    type CompetenceInternship {
+        id: ID!
+        workplaceName: String
+    }
+
+    "A whole qualification unit acknowledged for a student, e.g. completed at another school."
+    type StudentUnitCompletion {
+        id: ID!
+        qualificationUnitId: ID!
+        unitName: String
+        method: CompetenceMethod!
+        description: String
+        acknowledgedBy: CompetenceAcknowledger
+        acknowledgedAt: DateTime!
+    }
+
+    type StudentCompetencesResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        competences: [StudentCompetence!]
+        unitCompletions: [StudentUnitCompletion!]
+    }
+
+    type AcknowledgeResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        "Osaamiset acknowledged now."
+        acknowledged: Int
+        "Osaamiset of the unit that were already acknowledged (they keep their acknowledgement)."
+        alreadyAcknowledged: Int
+    }
+
     "An old OSSI link that was not converted to an OSSI 2 link."
     type UnresolvedLegacyLink {
         "theme or project"
@@ -1242,6 +1305,8 @@ const newLocal = `#graphql
         legacyOssiEnabled: Boolean! @authenticatedAsTeacher
         "Admin: teachers with their roles. archived: true for the rejected."
         staff(role: TeacherRole, archived: Boolean): StaffResponse! @authenticatedAsTeacher
+        "A student's acknowledged osaamiset and units; unitId limits to one unit."
+        studentCompetences(studentId: ID!, unitId: ID): StudentCompetencesResponse! @authenticated
         "Teacher: returned projects of the teacher's students (groups, projects taught, followed tags), oldest first."
         projectsToReview: ProjectsToReviewResponse! @authenticatedAsTeacher
         "A student's worktime entries: in a period, of one project, or only general study time (general: true)."
@@ -1337,6 +1402,14 @@ const newLocal = `#graphql
         unassignProjectFromStudent(studentId:ID! , projectId:ID!) : GenericResponse   @authenticated
         "Without projectId the entry is general study time."
         createWorktimeEntry(studentId:ID! , projectId:ID, entry: StudentWorktimeInput): WorktimeEntryResponse @authenticated
+        "Teacher or counselor: acknowledge osaamiset for a student. RECOGNITION needs a description, WORKPLACE the student's internship."
+        acknowledgeCompetences(studentId: ID!, competenceIds: [ID!]!, method: CompetenceMethod!, description: String, internshipId: ID, projectId: ID): AcknowledgeResponse! @authenticatedAsTeacher
+        "Teacher or counselor: remove an osaaminen's acknowledgement."
+        removeCompetenceAcknowledgement(studentId: ID!, competenceId: ID!): GenericResponse! @authenticatedAsTeacher
+        "Teacher or counselor: acknowledge a whole unit with its osaamiset, e.g. completed at another school."
+        acknowledgeQualificationUnit(studentId: ID!, qualificationUnitId: ID!, method: CompetenceMethod!, description: String, internshipId: ID): AcknowledgeResponse! @authenticatedAsTeacher
+        "Teacher or counselor: undo a whole unit's acknowledgement and the osaamiset acknowledged with it."
+        removeQualificationUnitAcknowledgement(studentId: ID!, qualificationUnitId: ID!): GenericResponse! @authenticatedAsTeacher
         "Admin: convert the old OSSI's links in themes and projects to OSSI 2 links; dryRun only reports."
         convertLegacyLinks(dryRun: Boolean!): ConvertLegacyLinksResponse! @authenticatedAsTeacher
         "Admin: approve a waiting teacher or change a teacher's role."
