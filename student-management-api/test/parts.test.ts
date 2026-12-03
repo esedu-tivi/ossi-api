@@ -89,6 +89,29 @@ test('updating parts works', async () => {
   projects.forEach(project => assert(projectData.body.find(projectTransported => projectTransported.id === project.id)))
 });
 
+test('a part\'s projects come with their osaamiset (issue #80)', async () => {
+  const part = await prisma.qualificationUnitPart.findFirst({ orderBy: { id: 'asc' } });
+  const requirement = await prisma.qualificationCompetenceRequirement.findFirst({ orderBy: { id: 'asc' } });
+  const [withCompetence, without] = await Promise.all(['Osaamisprojekti', 'Projekti ilman osaamisia'].map(name =>
+    prisma.qualificationProject.create({ data: { name, duration: 5, isActive: true } })));
+  await prisma.qualificationProjectsPartsRelation.createMany({ data: [withCompetence, without].map((project, i) => ({
+    qualificationProjectId: project.id, qualificationUnitPartId: part.id, partOrderIndex: i,
+  })) });
+  await prisma.competenceRequirementsInProject.create({ data: { qualificationProjectId: withCompetence.id, qualificationCompetenceRequirementId: requirement.id } });
+
+  try {
+    const response = await api.get(`/qualification/parts/${part.id}/projects`).expect(200);
+    const byId = new Map(response.body.map(project => [project.id, project]));
+    assert.deepStrictEqual(byId.get(withCompetence.id).competenceRequirements, [{ id: requirement.id, description: requirement.description }]);
+    assert.deepStrictEqual(byId.get(without.id).competenceRequirements, []);
+  } finally {
+    const ids = [withCompetence.id, without.id];
+    await prisma.competenceRequirementsInProject.deleteMany({ where: { qualificationProjectId: { in: ids } } });
+    await prisma.qualificationProjectsPartsRelation.deleteMany({ where: { qualificationProjectId: { in: ids } } });
+    await prisma.qualificationProject.deleteMany({ where: { id: { in: ids } } });
+  }
+});
+
 after(async () => {
   await prisma.$disconnect();
 });

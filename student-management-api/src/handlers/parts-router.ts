@@ -4,6 +4,7 @@ import prisma, { type QualificationUnitPart } from "prisma-orm";
 import { type RequestWithId } from "../types.js";
 import { checkRequiredFields } from "../utils/checkRequiredFields.js";
 import { HttpError } from "../classes/HttpError.js";
+import { projectCompetenceRequirementsInclude, toCompetenceRequirements } from "../utils/competenceRequirements.js";
 
 interface BasePartBody {
     name: string,
@@ -46,6 +47,8 @@ router.get("/:id/projects", parseId, async (req: RequestWithId, res, next) => {
         },
         include: {
             tags: true,
+            // The osaamiset show what the project gives in the study plan (issue #80).
+            competenceRequirements: projectCompetenceRequirementsInclude,
             parts: {
                 where: {
                     qualificationUnitPartId: req.id
@@ -62,6 +65,7 @@ router.get("/:id/projects", parseId, async (req: RequestWithId, res, next) => {
         materials: project.materials,
         duration: project.duration,
         isActive: project.isActive,
+        competenceRequirements: toCompetenceRequirements(project.competenceRequirements),
         parts: project.parts.map(part => part.qualificationUnitParts)
     }));
 

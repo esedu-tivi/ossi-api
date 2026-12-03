@@ -125,6 +125,18 @@ const unassignProjectFromStudent = async (parent, args, context, info) => {
 const createWorktimeEntry = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.createWorktimeEntry(args)
 }
+const acknowledgeCompetences = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.acknowledgeCompetences(args)
+}
+const removeCompetenceAcknowledgement = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.removeCompetenceAcknowledgement(args.studentId, args.competenceId)
+}
+const acknowledgeQualificationUnit = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.acknowledgeQualificationUnit(args)
+}
+const removeQualificationUnitAcknowledgement = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.removeQualificationUnitAcknowledgement(args.studentId, args.qualificationUnitId)
+}
 const convertLegacyLinks = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.convertLegacyLinks(args.dryRun)
 }
@@ -253,6 +265,10 @@ export const Mutation = {
     setWorktimeReminderDays,
     setTeacherRole,
     convertLegacyLinks,
+    acknowledgeCompetences,
+    removeCompetenceAcknowledgement,
+    acknowledgeQualificationUnit,
+    removeQualificationUnitAcknowledgement,
     archiveTeacher,
     restoreTeacher,
     markNotificationAsRead,

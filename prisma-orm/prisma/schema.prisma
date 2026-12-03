@@ -98,6 +98,8 @@ model QualificationCompetenceRequirement {
   groups      CompetenceRequirementInGroup[]
   projects    CompetenceRequirementsInProject[]
 
+  students StudentCompetence[]
+
   @@map("qualification_competence_requirement")
 }
 
@@ -137,6 +139,8 @@ model QualificationProject {
   tags                        QualificationProjectsTagsRelation[]
   competenceRequirements      CompetenceRequirementsInProject[]
   teachers                    Teacher[]
+
+  studentCompetences StudentCompetence[]
 
   @@map("qualification_projects")
 }
@@ -207,6 +211,8 @@ model QualificationUnit {
   internships                           Internship[]
   teachingTeacher                       Teacher[]
   qualifications                        QualificationUnitInQualification[]
+
+  studentCompletions StudentQualificationUnitCompletion[]
 
   @@map("qualification_units")
 }
@@ -282,6 +288,9 @@ model Student {
   /// After how many weekdays without worktime on an open project the student is reminded; null or 0 = no reminder.
   worktimeReminderDays                  Int?                                   @default(2) @map("worktime_reminder_days")
 
+  competences     StudentCompetence[]
+  unitCompletions StudentQualificationUnitCompletion[]
+
   @@map("students")
 }
 
@@ -303,10 +312,10 @@ model SupervisedStudentsByJobSupervisor {
 }
 
 model Teacher {
-  userId                       Int                       @id @map("user_id")
+  userId                       Int                          @id @map("user_id")
   teachingQualificationTitleId Int?
   teachingQualificationId      Int?
-  users                        User                      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users                        User                         @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   teachingQualificationProject QualificationProject[]
   teachingQualificationUnit    QualificationUnit[]
   projectTagFilter             QualificationProjectTag[]
@@ -314,7 +323,10 @@ model Teacher {
   studentInternships           Internship[]
   reviewedStudentProjects      AssignedProjectsForStudent[] @relation("ReviewedStudentProjects")
   /// What the teacher may do (issue #75). A new staff member waits for approval (PENDING).
-  role                         TeacherRole               @default(PENDING)
+  role                         TeacherRole                  @default(PENDING)
+
+  acknowledgedCompetences     StudentCompetence[]                  @relation("AcknowledgedCompetences")
+  acknowledgedUnitCompletions StudentQualificationUnitCompletion[] @relation("AcknowledgedUnitCompletions")
 
   @@map("teachers")
 }
@@ -344,20 +356,21 @@ model Workplace {
 }
 
 model Internship {
-  id                  Int                @id @default(autoincrement())
+  id                  Int                 @id @default(autoincrement())
   startDate           DateTime?
   endDate             DateTime?
   info                String?
-  workplace           Workplace?         @relation(fields: [workplaceId], references: [id])
+  workplace           Workplace?          @relation(fields: [workplaceId], references: [id])
   workplaceId         Int?
-  teacher             Teacher?           @relation(fields: [teacherUserId], references: [userId])
+  teacher             Teacher?            @relation(fields: [teacherUserId], references: [userId])
   teacherUserId       Int?
-  student             Student?           @relation(fields: [studentUserId], references: [userId])
+  student             Student?            @relation(fields: [studentUserId], references: [userId])
   studentUserId       Int?
-  jobSupervisor       JobSupervisor?     @relation(fields: [jobSupervisorUserId], references: [userId])
+  jobSupervisor       JobSupervisor?      @relation(fields: [jobSupervisorUserId], references: [userId])
   jobSupervisorUserId Int?
-  qualificationUnit   QualificationUnit? @relation(fields: [qualificationUnitId], references: [id])
+  qualificationUnit   QualificationUnit?  @relation(fields: [qualificationUnitId], references: [id])
   qualificationUnitId Int?
+  studentCompetences  StudentCompetence[]
 }
 
 model MagicLinkToken {
@@ -406,3 +419,60 @@ enum TeacherRole {
   @@map("enum_teacher_role")
 }
 
+/// How a student showed an osaaminen (issue #61).
+enum CompetenceMethod {
+  /// Acknowledged when a teacher accepted a project.
+  PROJECT
+  /// Earlier competence recognised by a teacher, e.g. studies at another school.
+  RECOGNITION
+  /// Gained in an internship.
+  WORKPLACE
+
+  @@map("enum_competence_method")
+}
+
+/// An osaaminen (ammattitaitovaatimus) a teacher has acknowledged for a student (issue #61).
+/// One per student and osaaminen; a new acknowledgement replaces the old one.
+model StudentCompetence {
+  studentId               Int                                 @map("student_id")
+  competenceRequirementId Int                                 @map("competence_requirement_id")
+  method                  CompetenceMethod
+  projectId               Int?                                @map("project_id")
+  internshipId            Int?                                @map("internship_id")
+  /// E.g. the grounds of a recognition, or the school.
+  description             String?
+  /// Set when acknowledged with a whole unit; undoing the unit removes it.
+  unitCompletionId        Int?                                @map("unit_completion_id")
+  acknowledgedById        Int?                                @map("acknowledged_by_id")
+  acknowledgedAt          DateTime                            @default(now()) @map("acknowledged_at") @db.Timestamptz(6)
+  student                 Student                             @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  competenceRequirement   QualificationCompetenceRequirement  @relation(fields: [competenceRequirementId], references: [id], onDelete: Cascade)
+  project                 QualificationProject?               @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  internship              Internship?                         @relation(fields: [internshipId], references: [id], onDelete: SetNull)
+  unitCompletion          StudentQualificationUnitCompletion? @relation(fields: [unitCompletionId], references: [id], onDelete: Cascade)
+  acknowledgedBy          Teacher?                            @relation("AcknowledgedCompetences", fields: [acknowledgedById], references: [userId], onDelete: SetNull)
+
+  @@id([studentId, competenceRequirementId])
+  @@index([competenceRequirementId])
+  @@map("student_competences")
+}
+
+/// A whole qualification unit acknowledged for a student, e.g. completed at another school
+/// (issue #61). Its osaamiset are acknowledged with it.
+model StudentQualificationUnitCompletion {
+  id                  Int                 @id @default(autoincrement())
+  studentId           Int                 @map("student_id")
+  qualificationUnitId Int                 @map("qualification_unit_id")
+  method              CompetenceMethod
+  description         String?
+  internshipId        Int?                @map("internship_id")
+  acknowledgedById    Int?                @map("acknowledged_by_id")
+  acknowledgedAt      DateTime            @default(now()) @map("acknowledged_at") @db.Timestamptz(6)
+  student             Student             @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  qualificationUnit   QualificationUnit   @relation(fields: [qualificationUnitId], references: [id], onDelete: Cascade)
+  acknowledgedBy      Teacher?            @relation("AcknowledgedUnitCompletions", fields: [acknowledgedById], references: [userId], onDelete: SetNull)
+  competences         StudentCompetence[]
+
+  @@unique([studentId, qualificationUnitId])
+  @@map("student_qualification_unit_completions")
+}

@@ -18,6 +18,7 @@ import { WorktimeRouter } from './handlers/worktime-router.js';
 import { ReviewRouter } from './handlers/review-router.js';
 import { GroupsRouter } from './handlers/groups-router.js';
 import { StaffRouter } from './handlers/staff-router.js';
+import { CompetencesRouter } from './handlers/competences-router.js';
 import { teacherRoleMiddleware } from './utils/teacher-roles.js';
 
 const app = express();
@@ -32,6 +33,7 @@ app.use("/worktime", WorktimeRouter);
 app.use("/review", ReviewRouter);
 app.use("/groups", GroupsRouter);
 app.use("/staff", StaffRouter);
+app.use("/competences", CompetencesRouter);
 app.use("/teachers", TeacherRouter);
 app.use("/qualification/projects/tags", ProjectTagsRouter)
 app.use("/qualification/projects", ProjectsRouter);
