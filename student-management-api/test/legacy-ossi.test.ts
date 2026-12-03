@@ -39,6 +39,9 @@ const legacyTables = () => ({
     { prj_id: '200', prj_nimi: 'Vanha projekti', prj_taso: '1', prj_aktiivinen: '1', prj_max_aika: '10', prj_kuvaus: '<p>Tee</p>', prj_materiaali: '' },
     { prj_id: '201', prj_nimi: 'TVP-Projekti 1', prj_taso: '1', prj_aktiivinen: '1', prj_max_aika: '5', prj_kuvaus: '', prj_materiaali: '' },
     { prj_id: '202', prj_nimi: 'Muu projekti', prj_taso: '1', prj_aktiivinen: '0', prj_max_aika: null, prj_kuvaus: '', prj_materiaali: '' },
+    // Links to an old project that is in OSSI 2 (201), one that is not (202), and an old theme day (101).
+    { prj_id: '203', prj_nimi: 'Linkkiprojekti', prj_taso: '1', prj_aktiivinen: '1', prj_max_aika: '1',
+      prj_kuvaus: '<p><a href="/projects/details/201">TVP 1</a> <a href="/projects/details/202">Muu</a> <a href="/themes/details/101">Teema</a></p>', prj_materiaali: '' },
   ],
   projekti_liitteet: [{ projekti_id: '200' }],
 });
@@ -175,5 +178,43 @@ test('a wrong key is reported', async () => {
     assert.match(response.body.message, /avain/);
   } finally {
     process.env.LEGACY_OSSI_API_TOKEN = TOKEN;
+  }
+});
+
+test('links of imported projects to the old OSSI become OSSI 2 links', async () => {
+  const id = await partId('Ohjelmointi Teema 2');
+  await api.post('/legacy-ossi/projects').send({ partId: id, projectIds: [203] }).expect(200);
+  const created = await prisma.qualificationProject.findFirstOrThrow({ where: { name: 'Linkkiprojekti' } });
+  const tvp1 = await prisma.qualificationProject.findFirstOrThrow({ where: { name: 'TVP-Projekti 1' } });
+  const theme = await partId('Ohjelmointi Teema 1');
+  assert.strictEqual(created.description,
+    `<p><a href="/projects/${tvp1.id}">TVP 1</a> <a href="/projects/details/202">Muu</a> <a href="/themes/${theme}">Teema</a></p>`);
+});
+
+test('an admin converts the old links of existing texts, first as a dry run', async () => {
+  const theme = await prisma.qualificationUnitPart.create({
+    data: { name: 'Linkkiteema', description: 'Katso [TVP 1](/projects/details/201) ja [muu](/projects/details/202).' },
+  });
+  try {
+    const dry = await api.post('/legacy-ossi/convert-links').send({ dryRun: true }).expect(200);
+    assert.deepStrictEqual([dry.body.success, dry.body.dryRun, dry.body.convertedLinks], [true, true, 1]);
+    const unresolved = dry.body.unresolvedLinks.find((l: { id: number }) => l.id === theme.id);
+    assert.deepStrictEqual(
+      { ...unresolved, reason: undefined },
+      { kind: 'theme', id: theme.id, name: 'Linkkiteema', field: 'description', href: '/projects/details/202', text: 'muu', reason: undefined },
+    );
+    assert.match(unresolved.reason, /Muu projekti/);
+    assert.strictEqual((await prisma.qualificationUnitPart.findUniqueOrThrow({ where: { id: theme.id } })).description, theme.description);
+
+    const saved = await api.post('/legacy-ossi/convert-links').send({ dryRun: false }).expect(200);
+    assert.strictEqual(saved.body.convertedLinks, 1);
+    const tvp1 = await prisma.qualificationProject.findFirstOrThrow({ where: { name: 'TVP-Projekti 1' } });
+    assert.strictEqual((await prisma.qualificationUnitPart.findUniqueOrThrow({ where: { id: theme.id } })).description,
+      `Katso [TVP 1](/projects/${tvp1.id}) ja [muu](/projects/details/202).`);
+
+    const again = await api.post('/legacy-ossi/convert-links').send({ dryRun: false }).expect(200);
+    assert.strictEqual(again.body.convertedLinks, 0);
+  } finally {
+    await prisma.qualificationUnitPart.delete({ where: { id: theme.id } });
   }
 });

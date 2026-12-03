@@ -302,6 +302,31 @@ const newLocal = `#graphql
         PENDING
     }
 
+    "An old OSSI link that was not converted to an OSSI 2 link."
+    type UnresolvedLegacyLink {
+        "theme or project"
+        kind: String!
+        id: ID!
+        name: String
+        "description or materials"
+        field: String!
+        href: String!
+        text: String
+        reason: String!
+    }
+
+    type ConvertLegacyLinksResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        dryRun: Boolean
+        "Links converted (or that would be, in a dry run)."
+        convertedLinks: Int
+        "Theme and project texts changed."
+        changedTexts: Int
+        unresolvedLinks: [UnresolvedLegacyLink!]
+    }
+
     "A staff member and their role, for admins."
     type StaffMember {
         id: ID!
@@ -1312,6 +1337,8 @@ const newLocal = `#graphql
         unassignProjectFromStudent(studentId:ID! , projectId:ID!) : GenericResponse   @authenticated
         "Without projectId the entry is general study time."
         createWorktimeEntry(studentId:ID! , projectId:ID, entry: StudentWorktimeInput): WorktimeEntryResponse @authenticated
+        "Admin: convert the old OSSI's links in themes and projects to OSSI 2 links; dryRun only reports."
+        convertLegacyLinks(dryRun: Boolean!): ConvertLegacyLinksResponse! @authenticatedAsTeacher
         "Admin: approve a waiting teacher or change a teacher's role."
         setTeacherRole(teacherId: ID!, role: TeacherRole!): StaffMemberResponse! @authenticatedAsTeacher
         "Admin: reject a teacher; they can no longer log in."
