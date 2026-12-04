@@ -1,17 +1,17 @@
 import nodemailer from "nodemailer";
 
+// A login only when SMTP_USER is set: Esedu's mail connector (Office 365, port 25) needs none.
+const port = Number(process.env.SMTP_PORT || 25);
 const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT),
-    auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-    },
+    port,
+    secure: port === 465,
+    ...(process.env.SMTP_USER ? { auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } } : {}),
 });
 
 export async function sendMagicLink(email: string, url: string) {
     await transporter.sendMail({
-        from: "Esedu <no-reply@esedu.fi>",
+        from: process.env.SMTP_FROM || "Esedu <no-reply@esedu.fi>",
         to: email,
         subject: "Your Magic Login Link",
         html: `
