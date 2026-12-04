@@ -126,3 +126,14 @@ test('a teacher forms a team that starts at once and moves a student; a counselo
   const remaining = await prisma.projectTeamMember.findMany({ where: { teamId: formed.id } });
   assert.deepStrictEqual(remaining.map(m => m.studentId), [c]);
 });
+
+test('the teachers\' overview lists every group work\'s teams, the waiting ones first', async () => {
+  const started = (await form(a)).body.team;
+  await join(b, started.id);
+  const waiting = (await form(c)).body.team;
+  const overview = (await api.get('/project-teams').set(authAs(teacher, 'TEACHER')).expect(200)).body;
+  const mine = overview.teams.filter((t: { project: { id: number } }) => t.project.id === project);
+  assert.deepStrictEqual(mine.map((t: { id: number, status: string }) => [t.id, t.status]), [[waiting.id, 'WAITING'], [started.id, 'STARTED']]);
+  assert.deepStrictEqual([mine[0].project.name, mine[0].project.groupMin, mine[0].members.length], ['Ryhmätyö', 2, 1]);
+  assert.strictEqual((await api.get('/project-teams').set(authAs(a, 'STUDENT')).expect(200)).body.status, 403);
+});

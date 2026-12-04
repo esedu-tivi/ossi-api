@@ -252,6 +252,30 @@ const newLocal = `#graphql
         groupName: String
     }
 
+    "A team in the teachers' overview of group works, with its project (#84)."
+    type GroupWorkTeam {
+        id: ID!
+        status: String!
+        members: [ProjectTeamMember!]!
+        createdAt: DateTime
+        startedAt: DateTime
+        project: GroupWorkProject!
+    }
+
+    type GroupWorkProject {
+        id: ID!
+        name: String
+        groupMin: Int!
+        groupMax: Int!
+    }
+
+    type GroupWorkTeamsResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        teams: [GroupWorkTeam!]
+    }
+
     type ProjectTeamsResponse {
         success: Boolean!
         status: Int!
@@ -1538,6 +1562,8 @@ const newLocal = `#graphql
         testUnlocks(projectId: ID!): TestUnlocksResponse! @authenticatedAsTeacher
         "A group work's teams (#84): a student sees the ones to join and their own."
         projectTeams(projectId: ID!): ProjectTeamsResponse! @authenticated
+        "All group works' teams for teachers, the ones waiting for team mates first (#84)."
+        groupWorkTeams: GroupWorkTeamsResponse! @authenticatedAsTeacher
         "Teacher: returned projects of the teacher's students (groups, projects taught, followed tags), oldest first."
         projectsToReview: ProjectsToReviewResponse! @authenticatedAsTeacher
         "A student's worktime entries: in a period, of one project, or only general study time (general: true)."

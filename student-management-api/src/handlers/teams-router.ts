@@ -9,6 +9,7 @@
 //   POST   /qualification/projects/:id/teams/:teamId/leave           a student leaves a waiting team
 //   POST   /qualification/projects/:id/teams/:teamId/members         a teacher moves { studentId } to the team
 //   DELETE /qualification/projects/:id/teams/:teamId/members/:studentId   a teacher removes a member
+//   GET    /project-teams                                         all group works' teams for teachers, the waiting first
 
 import express, { type Response } from "express";
 import prisma from "prisma-orm";
@@ -222,4 +223,26 @@ router.delete("/:id/teams/:teamId/members/:studentId", parseId, async (req: Requ
     }
 });
 
-export { router as TeamsRouter };
+/** All group works' teams, for the teachers' overview: the teams waiting for team mates first. */
+const overview = express.Router();
+
+overview.get("/", async (req: RequestWithId, res: Response, next) => {
+    try {
+        const requester = getRequester(req);
+        if (requester && requester.type !== "TEACHER") throw new HttpError(403, "Vain opettaja näkee ryhmätyöt.");
+        const teams = await prisma.projectTeam.findMany({
+            include: { ...teamInclude, project: { select: { id: true, name: true, groupMin: true, groupMax: true } } },
+            orderBy: { createdAt: "asc" },
+        });
+        const out = teams.map(team => ({ ...teamOut(team), project: team.project }));
+        // The waiting teams first, the longest waiting at the top; then the started ones, the newest first.
+        out.sort((a, b) => (a.status === b.status
+            ? (a.status === "WAITING" ? 1 : -1) * (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+            : a.status === "WAITING" ? -1 : 1));
+        res.json({ status: 200, success: true, teams: out });
+    } catch (error) {
+        next(error);
+    }
+});
+
+export { router as TeamsRouter, overview as TeamsOverviewRouter };
