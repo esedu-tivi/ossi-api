@@ -1,4 +1,5 @@
 import { QuizRouter } from "./handlers/quiz-router.js";
+import { ExternalManageRouter, ExternalResultsRouter } from "./handlers/external-router.js";
 import { TeamsOverviewRouter, TeamsRouter } from "./handlers/teams-router.js";
 import express, { json } from 'express';
 import { StudentRouter } from './handlers/student-router.js';
@@ -39,6 +40,8 @@ app.use("/competences", CompetencesRouter);
 app.use("/teachers", TeacherRouter);
 app.use("/qualification/projects/tags", ProjectTagsRouter)
 app.use("/qualification/projects", QuizRouter);
+app.use("/qualification/projects", ExternalManageRouter);
+app.use("/external", ExternalResultsRouter);
 app.use("/qualification/projects", TeamsRouter);
 app.use("/project-teams", TeamsOverviewRouter);
 app.use("/qualification/projects", ProjectsRouter);

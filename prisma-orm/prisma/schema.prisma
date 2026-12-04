@@ -145,6 +145,11 @@ model QualificationProject {
   groupMin                    Int                                  @default(2) @map("group_min")
   groupMax                    Int                                  @default(4) @map("group_max")
   teams                       ProjectTeam[]
+  /// An external task's key (#85): only its SHA-256 hash is kept, and its last characters to recognise it.
+  externalKeyHash             String?                              @unique @map("external_key_hash")
+  externalKeyHint             String?                              @map("external_key_hint")
+  externalKeyCreatedAt        DateTime?                            @map("external_key_created_at") @db.Timestamptz(6)
+  externalResults             ExternalResult[]
   assignedProjectsForStudents AssignedProjectsForStudent[]
   parts                       QualificationProjectsPartsRelation[]
   tags                        QualificationProjectsTagsRelation[]
@@ -626,4 +631,23 @@ model ProjectTeamMember {
   @@id([teamId, studentId])
   @@unique([projectId, studentId])
   @@map("project_team_members")
+}
+
+/// A result sent by another system for an external task (#85), also one that failed (error).
+model ExternalResult {
+  id           Int                  @id @default(autoincrement())
+  projectId    Int                  @map("project_id")
+  studentEmail String?              @map("student_email") @db.VarChar(128)
+  studentId    Int?                 @map("student_id")
+  passed       Boolean?
+  score        Float?
+  details      String?
+  url          String?
+  /// Why the result was not recorded, e.g. an unknown student.
+  error        String?
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  project      QualificationProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@map("external_results")
 }

@@ -276,6 +276,39 @@ const newLocal = `#graphql
         teams: [GroupWorkTeam!]
     }
 
+    "A result an external system sent for an external task (#85); error tells why one was refused."
+    type ExternalResult {
+        id: ID!
+        createdAt: DateTime!
+        studentEmail: String
+        studentId: ID
+        studentName: String
+        passed: Boolean
+        score: Float
+        details: String
+        url: String
+        error: String
+    }
+
+    type ExternalResultsResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        "The last characters of the project's key, to recognise it."
+        keyHint: String
+        keyCreatedAt: DateTime
+        results: [ExternalResult!]
+    }
+
+    type ExternalKeyResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        "The new key, shown only now."
+        key: String
+        hint: String
+    }
+
     type ProjectTeamsResponse {
         success: Boolean!
         status: Int!
@@ -1562,6 +1595,8 @@ const newLocal = `#graphql
         testUnlocks(projectId: ID!): TestUnlocksResponse! @authenticatedAsTeacher
         "A group work's teams (#84): a student sees the ones to join and their own."
         projectTeams(projectId: ID!): ProjectTeamsResponse! @authenticated
+        "An external task's results from other systems and its key's hint (#85)."
+        externalResults(projectId: ID!): ExternalResultsResponse! @authenticatedAsTeacher
         "All group works' teams for teachers, the ones waiting for team mates first (#84)."
         groupWorkTeams: GroupWorkTeamsResponse! @authenticatedAsTeacher
         "Teacher: returned projects of the teacher's students (groups, projects taught, followed tags), oldest first."
@@ -1662,6 +1697,8 @@ const newLocal = `#graphql
         createWorktimeEntry(studentId:ID! , projectId:ID, entry: StudentWorktimeInput): WorktimeEntryResponse @authenticated
         "Teacher or counselor: acknowledge osaamiset for a student. RECOGNITION needs a description, WORKPLACE the student's internship."
         saveQuiz(projectId: ID!, passPercent: Int, questions: [QuizQuestionInput!]!): SaveQuizResponse! @authenticatedAsTeacher
+        "Creates or replaces an external task's key (#85); the key is shown only in the answer."
+        createExternalKey(projectId: ID!): ExternalKeyResponse! @authenticatedAsTeacher
         "A student forms a team of a group work; a teacher with studentIds, starting it at once (#84)."
         formProjectTeam(projectId: ID!, studentIds: [ID!]): ProjectTeamResponse! @authenticated
         joinProjectTeam(projectId: ID!, teamId: ID!): ProjectTeamResponse! @authenticatedAsStudent

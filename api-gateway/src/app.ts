@@ -1,5 +1,6 @@
 import express from "express";
 import graphqlRouter from "./controllers/graphql.js";
+import externalRouter from "./controllers/external.js";
 
 interface AppOptions {
     readinessCheck?: () => Promise<boolean>;
@@ -26,6 +27,8 @@ export const createApp = (options: AppOptions = {}) => {
     });
 
     app.use("/graphql", graphqlRouter);
+    // External tasks' results from other systems (#85), public: the project's key is checked.
+    app.use("/external", externalRouter);
 
     return app;
 };
