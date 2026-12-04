@@ -69,7 +69,7 @@ test('a group work is started as a team, which starts at its minimum size and ta
   assert.strictEqual((await join(d, formed.id)).body.status, 400, 'full');
 });
 
-test('a waiting team can be left; a started one cannot', async () => {
+test('a waiting team can be left; a started one is quit by cancelling the project, removing the student from the team', async () => {
   const team = (await form(a)).body.team;
   const left = await base(a, `/${team.id}/leave`).send({}).expect(200);
   assert.strictEqual(left.body.success, true);
@@ -77,9 +77,15 @@ test('a waiting team can be left; a started one cannot', async () => {
 
   const started = (await form(a)).body.team;
   await join(b, started.id);
-  assert.strictEqual((await base(b, `/${started.id}/leave`).send({}).expect(200)).body.status, 400);
-  const unassign = await api.delete('/students/unassignProjectFromStudent').set(authAs(b, 'STUDENT')).send({ studentId: b, projectId: project }).expect(200);
-  assert.strictEqual(unassign.body.status, 400);
+  assert.strictEqual((await base(b, `/${started.id}/leave`).send({}).expect(200)).body.status, 400, 'leaving is for a waiting team');
+  const quit = await api.delete('/students/unassignProjectFromStudent').set(authAs(b, 'STUDENT')).send({ studentId: b, projectId: project }).expect(200);
+  assert.strictEqual(quit.body.success, true, quit.body.message);
+  assert.strictEqual(await assigned(b), null);
+  assert.deepStrictEqual((await prisma.projectTeamMember.findMany({ where: { teamId: started.id } })).map(m => m.studentId), [a], 'a goes on');
+
+  // The last one quitting removes the team.
+  await api.delete('/students/unassignProjectFromStudent').set(authAs(a, 'STUDENT')).send({ studentId: a, projectId: project }).expect(200);
+  assert.strictEqual(await prisma.projectTeam.count({ where: { id: started.id } }), 0);
 });
 
 test('the plan, report, return and review are the whole team\'s', async () => {
