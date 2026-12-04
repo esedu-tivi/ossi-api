@@ -545,7 +545,8 @@ router.delete("/unassignProjectFromStudent", async (req, res, next) => {
         const requester = getRequester(req)
         assertCanActForStudent(requester, parsedStudentId)
 
-        await prisma.$transaction(async transaction => {
+        // A student who quits a group work is removed from the team; the others go on (#84).
+        const leftTeam = await prisma.$transaction(async transaction => {
             const assignedProject = await transaction.assignedProjectsForStudent.findFirst({
                 where: {
                     studentId: parsedStudentId,
@@ -560,11 +561,14 @@ router.delete("/unassignProjectFromStudent", async (req, res, next) => {
             if (isStudent(requester) && (assignedProject.projectStatus ?? "WORKING") !== "WORKING") {
                 throw new HttpError(400, "Vain työn alla olevan projektin valinnan voi perua.")
             }
-            // A student cannot leave a started group work alone (#84); a teacher moves them.
-            if (isStudent(requester) && (await teamMateIds(transaction, parsedStudentId, parsedProjectId)).length > 1) {
-                throw new HttpError(400, "Aloitetusta ryhmätyöstä ei voi poistua. Pyydä opettajaa siirtämään sinut.")
+            const others = (await teamMateIds(transaction, parsedStudentId, parsedProjectId)).filter(id => id !== parsedStudentId)
+            const membership = await transaction.projectTeamMember.findUnique({
+                where: { projectId_studentId: { projectId: parsedProjectId, studentId: parsedStudentId } }, select: { teamId: true },
+            })
+            if (membership) {
+                await transaction.projectTeamMember.delete({ where: { teamId_studentId: { teamId: membership.teamId, studentId: parsedStudentId } } })
+                if (others.length === 0) await transaction.projectTeam.deleteMany({ where: { id: membership.teamId, members: { none: {} } } })
             }
-            await transaction.projectTeamMember.deleteMany({ where: { projectId: parsedProjectId, studentId: parsedStudentId } })
             await transaction.assignedProjectsForStudent.delete({
                 where: {
                     studentId_projectId: {
@@ -573,7 +577,22 @@ router.delete("/unassignProjectFromStudent", async (req, res, next) => {
                     }
                 }
             })
+            return membership ? others : []
         })
+
+        if (leftTeam.length) {
+            const [student, project] = await Promise.all([
+                prisma.user.findUnique({ where: { id: parsedStudentId }, select: { firstName: true, lastName: true } }),
+                prisma.qualificationProject.findUnique({ where: { id: parsedProjectId }, select: { name: true } }),
+            ])
+            publishNotification({
+                recipients: leftTeam,
+                notification: {
+                    type: "ProjectUpdate", projectId: parsedProjectId,
+                    updateMessage: `${student?.firstName ?? ""} ${student?.lastName ?? ""} lopetti ryhmätyön ${project?.name ?? ""}. Ryhmä jatkaa ilman häntä.`,
+                },
+            })
+        }
         res.json({
             status: 200,
             success: true,
