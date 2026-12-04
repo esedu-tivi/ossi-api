@@ -53,7 +53,7 @@ const updateProject = async (parent, args, context, info) => {
 }
 
 const changeProjectStatus = async (parent, args, context, info) => {
-    return await context.dataSources.studentManagementAPI.changeProjectStatus(args.id, { status: args.status, studentId: args.studentId, teacherComment: args.teacherComment })
+    return await context.dataSources.studentManagementAPI.changeProjectStatus(args.id, { status: args.status, studentId: args.studentId, teacherComment: args.teacherComment, competenceIds: args.competenceIds ?? undefined })
 }
 
 const updateStudentProject = async (parent, args, context, info) => {

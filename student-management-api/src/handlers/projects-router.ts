@@ -1,3 +1,4 @@
+import { acknowledgeProjectCompetences } from "../utils/project-competences.js";
 import express, { type NextFunction, type Response } from "express";
 import { parseId } from "../utils/middleware.js";
 import { publishNotification } from "../redis.js";
@@ -412,7 +413,9 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
 // A teacher accepts a returned project or returns it for corrections (see utils/project-status.ts).
 router.patch("/:id/change_status", parseId, async (req: RequestWithId, res: Response, next: NextFunction) => {
     try {
-        const { status, studentId, teacherComment }: { status: ProjectStatus, studentId: string, teacherComment?: string | null } = req.body
+        // competenceIds (#62): the project's osaamiset to acknowledge with the acceptance; all of
+        // them when not given, none with an empty list.
+        const { status, studentId, teacherComment, competenceIds }: { status: ProjectStatus, studentId: string, teacherComment?: string | null, competenceIds?: unknown[] } = req.body
 
         checkIds({ studentId }, NeededType.NUMBER)
         if (status !== "ACCEPTED" && status !== "REJECTED") {
@@ -426,18 +429,32 @@ router.patch("/:id/change_status", parseId, async (req: RequestWithId, res: Resp
             throw new HttpError(404, "Opiskelija ei ole valinnut projektia.")
         }
 
+        if (competenceIds !== undefined && !Array.isArray(competenceIds)) {
+            throw new HttpError(400, "competenceIds pitää olla lista.")
+        }
         const statusFields = statusChange(current, status, { requester, teacherComment: teacherComment ?? undefined, worktimeEntries: 0 })
-        const project = await prisma.assignedProjectsForStudent.update({
-            where,
-            data: { ...statusFields, ...(teacherComment !== undefined ? { teacherComment } : {}) },
+        // The acceptance and its acknowledgements are saved together.
+        const { project, acknowledged } = await prisma.$transaction(async tx => {
+            const project = await tx.assignedProjectsForStudent.update({
+                where,
+                data: { ...statusFields, ...(teacherComment !== undefined ? { teacherComment } : {}) },
+            })
+            const acknowledged = status === "ACCEPTED"
+                ? (await acknowledgeProjectCompetences(tx, {
+                    studentId: Number(studentId), projectId: req.id, competenceIds,
+                    acknowledgedById: requester?.type === "TEACHER" ? requester.id : null,
+                })).acknowledged
+                : 0
+            return { project, acknowledged }
         })
 
-        publishNotification(reviewNotification(project.studentId, project.projectId, status, project.teacherComment))
+        publishNotification(reviewNotification(project.studentId, project.projectId, status, project.teacherComment, acknowledged))
 
         return res.json({
             status: 200,
             success: true,
-            message: `Status changed to '${project.projectStatus}'`
+            message: `Status changed to '${project.projectStatus}'`,
+            acknowledged,
         })
     }
     catch (error) {

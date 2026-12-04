@@ -185,6 +185,8 @@ const newLocal = `#graphql
         status: Int!
         message: String
         passPercent: Int
+        "Osaamiset acknowledged when the quick test was passed (#62)."
+        acknowledged: Int
         attempt: QuizAttempt
     }
 
@@ -1039,6 +1041,8 @@ const newLocal = `#graphql
         status: Int!
         success: Boolean!
         message: String,
+        "Osaamiset acknowledged with an acceptance (#62)."
+        acknowledged: Int
     }
 
     type UpdatePartOrderResponse {
@@ -1493,7 +1497,8 @@ const newLocal = `#graphql
         importLegacyThemeDays(unitId: ID!, themeDayIds: [ID!]!): ImportLegacyThemeDaysResponse! @authenticatedAsTeacher
         "Teacher: import old OSSI projects into an OSSI 2 theme (existing projects with the same name are only linked)."
         importLegacyProjects(partId: ID!, projectIds: [ID!]!): ImportLegacyProjectsResponse! @authenticatedAsTeacher
-        changeProjectStatus(id: ID!, status: ProjectStatus!, studentId: ID!, teacherComment: String): ChangeProjectStatusResponse! @authenticatedAsTeacher
+        "Accepting acknowledges the project's osaamiset (#62): competenceIds of them, all when not given, none with []."
+        changeProjectStatus(id: ID!, status: ProjectStatus!, studentId: ID!, teacherComment: String, competenceIds: [ID!]): ChangeProjectStatusResponse! @authenticatedAsTeacher
         updatePartOrder(unitId: ID!, partOrder: [ID!]!): GenericResponse! @authenticatedAsTeacher
         createProjectTag(name: String!): CreateProjectTagResponse! @authenticatedAsTeacher
         createProjectTags(names: [String!]!): ProjectTagsResponse! @authenticatedAsTeacher
