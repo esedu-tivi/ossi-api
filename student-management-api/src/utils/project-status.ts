@@ -36,8 +36,10 @@ export function statusChange(
 
     if (next === "RETURNED") {
         // A quick test is accepted by answering it (issue #82), not returned for review.
-        if (options.projectType === "QUICK_TEST") {
-            throw new HttpError(400, "Pikatesti hyväksytään vastaamalla kysymyksiin, ei palauttamalla.");
+        if (options.projectType === "QUICK_TEST" || options.projectType === "TEST") {
+            throw new HttpError(400, options.projectType === "TEST"
+                ? "Testi palautetaan vastaamalla kysymyksiin."
+                : "Pikatesti hyväksytään vastaamalla kysymyksiin, ei palauttamalla.");
         }
         if (from !== "WORKING" && from !== "REJECTED") {
             throw new HttpError(400, from === "RETURNED" ? "Projekti on jo palautettu." : "Hyväksyttyä projektia ei voi palauttaa.");

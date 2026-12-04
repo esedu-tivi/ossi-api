@@ -28,6 +28,8 @@ const WRITE = ["POST", "PUT", "PATCH", "DELETE"];
 export const TEACHER_ROLE_RULES: Rule[] = [
     // Curriculum: projects, tags, themes, qualifications and units, the old OSSI import.
     { methods: ["PATCH"], path: /^\/qualification\/projects\/\d+\/change_status$/, roles: REVIEWERS },
+    // A teacher opens a test to a student or a group (#83).
+    { methods: WRITE, path: /^\/qualification\/projects\/\d+\/unlocks(\/\d+)?$/, roles: REVIEWERS },
     { methods: WRITE, path: /^\/qualification\//, roles: ADMIN },
     { methods: WRITE, path: /^\/legacy-ossi\//, roles: ADMIN },
     // Roles and approval of staff.
