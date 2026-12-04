@@ -108,6 +108,8 @@ test('adding projects works with references', async () => {
     materials: '-',
     duration: 100,
     isActive: true,
+    type: 'NORMAL',
+    passPercent: 80,
     parts: [part],
     tags: [tag],
     competenceRequirements: [competenceRequirement]
@@ -126,6 +128,8 @@ test('updating projects works with empty references', async () => {
     materials: 'Updated',
     duration: 101,
     isActive: false,
+    type: 'NORMAL',
+    passPercent: 80,
     parts: [],
     tags: [],
     competenceRequirements: [],
@@ -182,6 +186,8 @@ test('updating projects works with references', async () => {
     materials: 'Updated',
     duration: 101,
     isActive: false,
+    type: 'NORMAL',
+    passPercent: 80,
     parts: [part],
     tags: [tag],
     competenceRequirements: [competenceRequirement]

@@ -707,6 +707,7 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
                 report: updateFields.projectReport,
                 teacherComment: updateFields.teacherComment ?? current.teacherComment,
                 worktimeEntries: await prisma.worktimeEntries.count({ where: { studentId: parsedStudentId, projectId: parsedProjectId } }),
+                projectType: (await prisma.qualificationProject.findUnique({ where: { id: parsedProjectId }, select: { type: true } }))?.type,
             })
         }
 

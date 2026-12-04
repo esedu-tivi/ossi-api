@@ -125,6 +125,12 @@ const unassignProjectFromStudent = async (parent, args, context, info) => {
 const createWorktimeEntry = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.createWorktimeEntry(args)
 }
+const saveQuiz = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.saveQuiz(args)
+}
+const submitQuizAttempt = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.submitQuizAttempt(args)
+}
 const acknowledgeCompetences = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.acknowledgeCompetences(args)
 }
@@ -265,6 +271,8 @@ export const Mutation = {
     setWorktimeReminderDays,
     setTeacherRole,
     convertLegacyLinks,
+    saveQuiz,
+    submitQuizAttempt,
     acknowledgeCompetences,
     removeCompetenceAcknowledgement,
     acknowledgeQualificationUnit,
