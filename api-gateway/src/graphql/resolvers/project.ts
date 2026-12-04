@@ -24,7 +24,17 @@ const projectField = (field: "type" | "passPercent", fallback: string | number):
         return (await context.dataSources.studentManagementAPI.getProject(parent.id))?.project?.[field] ?? fallback;
     };
 
+// For a student, whether a test is open to them (#83); the service reads the student from the token.
+const testAccess: Resolver<ProjectParent & Record<string, unknown>, null> = async (parent, args, context) => {
+    if (context.user?.type !== "STUDENT") return null;
+    const type = await projectField("type", "NORMAL")(parent, args, context);
+    if (type !== "TEST") return null;
+    const access = await context.dataSources.studentManagementAPI.getTestAccess(parent.id);
+    return access?.success ? access : null;
+};
+
 export const QualificationProject = {
+    testAccess,
     type: projectField("type", "NORMAL"),
     passPercent: projectField("passPercent", 80),
     includedInQualificationUnitParts,

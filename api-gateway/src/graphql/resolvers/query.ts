@@ -192,6 +192,14 @@ const quiz = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.getQuiz(args.projectId);
 }
 
+const testAccess = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getTestAccess(args.projectId, args.studentId);
+}
+
+const testUnlocks = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getTestUnlocks(args.projectId);
+}
+
 const quizAttempts = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.getQuizAttempts(args.projectId, args.studentId);
 }
@@ -259,6 +267,8 @@ export const Query = {
     studentCompetences,
     quiz,
     quizAttempts,
+    testAccess,
+    testUnlocks,
     legacyThemeDays,
     legacyProjects,
 }

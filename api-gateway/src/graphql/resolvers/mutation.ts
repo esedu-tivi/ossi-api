@@ -128,6 +128,12 @@ const createWorktimeEntry = async (parent, args, context, info) => {
 const saveQuiz = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.saveQuiz(args)
 }
+const unlockTest = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.unlockTest(args)
+}
+const removeTestUnlock = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.removeTestUnlock(args.projectId, args.unlockId)
+}
 const submitQuizAttempt = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.submitQuizAttempt(args)
 }
@@ -273,6 +279,8 @@ export const Mutation = {
     convertLegacyLinks,
     saveQuiz,
     submitQuizAttempt,
+    unlockTest,
+    removeTestUnlock,
     acknowledgeCompetences,
     removeCompetenceAcknowledgement,
     acknowledgeQualificationUnit,

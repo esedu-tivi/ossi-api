@@ -1,3 +1,4 @@
+import { testAccess } from "../utils/test-access.js";
 import { acknowledgeProjectCompetences } from "../utils/project-competences.js";
 import express, { type Request } from "express";
 import jwt, { type JwtPayload } from "jsonwebtoken";
@@ -474,6 +475,11 @@ router.post("/assignProjectToStudent", async (req: RequestWithAssignProjectToStu
 
             if (!project) {
                 throw new HttpError(404, "project not found")
+            }
+
+            // A test opens when its theme is done or a teacher opens it (#83).
+            if (project.type === "TEST" && !(await testAccess(parsedStudentId, parsedProjectId)).open) {
+                throw new HttpError(403, "Testi ei ole vielä auki: tee ensin teeman muut projektit.")
             }
 
             const alreadyAssignedProject = await transaction.assignedProjectsForStudent.findFirst({

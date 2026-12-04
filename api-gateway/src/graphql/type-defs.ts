@@ -146,8 +146,15 @@ const newLocal = `#graphql
         isCorrect: Boolean
     }
 
+    "A multiple choice question, or an open one a teacher reviews (only in a test, #83)."
+    enum QuizQuestionType {
+        CHOICE
+        OPEN
+    }
+
     type QuizQuestion {
         id: ID!
+        type: QuizQuestionType!
         text: String!
         "Several right answers: choose all that apply."
         multiple: Boolean!
@@ -167,7 +174,11 @@ const newLocal = `#graphql
         questionId: ID!
         question: String!
         chosen: [String!]!
-        correct: Boolean!
+        "null for an open question: a teacher reviews it."
+        correct: Boolean
+        open: Boolean
+        "The answer to an open question."
+        text: String
     }
 
     type QuizAttempt {
@@ -187,6 +198,8 @@ const newLocal = `#graphql
         passPercent: Int
         "Osaamiset acknowledged when the quick test was passed (#62)."
         acknowledged: Int
+        "A passed test with open questions waits for a teacher's review (#83)."
+        awaitingReview: Boolean
         attempt: QuizAttempt
     }
 
@@ -211,13 +224,63 @@ const newLocal = `#graphql
     }
 
     input QuizQuestionInput {
+        type: QuizQuestionType
         text: String!
         options: [QuizOptionInput!]!
     }
 
     input QuizAnswerInput {
         questionId: ID!
-        optionIds: [ID!]!
+        optionIds: [ID!]
+        "The answer to an open question."
+        text: String
+    }
+
+    "Whether a test is open to a student (#83), and what is still to do."
+    type TestAccess {
+        open: Boolean!
+        "STARTED, TEACHER, THEME_DONE or COMPETENCES when open."
+        reason: String
+        missingProjects: [TestMissingProject!]!
+        missingCompetences: Int!
+    }
+
+    type TestMissingProject {
+        id: ID!
+        name: String
+    }
+
+    type TestAccessResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        open: Boolean
+        reason: String
+        missingProjects: [TestMissingProject!]
+        missingCompetences: Int
+    }
+
+    type TestUnlock {
+        id: ID!
+        studentId: ID
+        studentName: String
+        groupId: ID
+        groupName: String
+        createdAt: DateTime!
+    }
+
+    type TestUnlocksResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        unlocks: [TestUnlock!]
+    }
+
+    type TestUnlockResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        id: ID
     }
 
     type QualificationProject {
@@ -235,6 +298,8 @@ const newLocal = `#graphql
         type: ProjectType!
         "A quick test is passed with at least this percentage of right answers."
         passPercent: Int!
+        "For a student, whether a test (type TEST) is open to them (#83); null otherwise."
+        testAccess: TestAccess
         tags: [QualificationProjectTag!]!
     }
 
@@ -1424,6 +1489,10 @@ const newLocal = `#graphql
         quiz(projectId: ID!): QuizResponse! @authenticated
         "A student's attempts at a quick test; a student's own without studentId."
         quizAttempts(projectId: ID!, studentId: ID): QuizAttemptsResponse! @authenticated
+        "Whether a test is open to a student (#83)."
+        testAccess(projectId: ID!, studentId: ID!): TestAccessResponse! @authenticatedAsTeacher
+        "The students and groups a test is opened to (#83)."
+        testUnlocks(projectId: ID!): TestUnlocksResponse! @authenticatedAsTeacher
         "Teacher: returned projects of the teacher's students (groups, projects taught, followed tags), oldest first."
         projectsToReview: ProjectsToReviewResponse! @authenticatedAsTeacher
         "A student's worktime entries: in a period, of one project, or only general study time (general: true)."
@@ -1522,6 +1591,9 @@ const newLocal = `#graphql
         createWorktimeEntry(studentId:ID! , projectId:ID, entry: StudentWorktimeInput): WorktimeEntryResponse @authenticated
         "Teacher or counselor: acknowledge osaamiset for a student. RECOGNITION needs a description, WORKPLACE the student's internship."
         saveQuiz(projectId: ID!, passPercent: Int, questions: [QuizQuestionInput!]!): SaveQuizResponse! @authenticatedAsTeacher
+        "Opens a test to a student or a group (#83)."
+        unlockTest(projectId: ID!, studentId: ID, groupId: ID): TestUnlockResponse! @authenticatedAsTeacher
+        removeTestUnlock(projectId: ID!, unlockId: ID!): TestUnlockResponse! @authenticatedAsTeacher
         submitQuizAttempt(projectId: ID!, answers: [QuizAnswerInput!]!): QuizAttemptResponse! @authenticatedAsStudent
         acknowledgeCompetences(studentId: ID!, competenceIds: [ID!]!, method: CompetenceMethod!, description: String, internshipId: ID, projectId: ID): AcknowledgeResponse! @authenticatedAsTeacher
         "Teacher or counselor: remove an osaaminen's acknowledgement."

@@ -400,6 +400,24 @@ class StudentManagementAPI extends RESTDataSource {
         return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/quiz/attempts`, { body: { answers } });
     }
 
+    async getTestAccess(projectId, studentId?: string) {
+        const params = new URLSearchParams();
+        if (studentId) params.set("studentId", String(studentId));
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/test-access`, { params });
+    }
+
+    async getTestUnlocks(projectId) {
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/unlocks`);
+    }
+
+    async unlockTest({ projectId, studentId, groupId }) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/unlocks`, { body: { studentId, groupId } });
+    }
+
+    async removeTestUnlock(projectId, unlockId) {
+        return this.delete(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/unlocks/${unlockId}`);
+    }
+
     async getQuizAttempts(projectId, studentId?: string) {
         const params = new URLSearchParams();
         if (studentId) params.set("studentId", String(studentId));

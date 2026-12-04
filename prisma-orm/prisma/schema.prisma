@@ -140,6 +140,7 @@ model QualificationProject {
   passPercent                 Int                                  @default(80) @map("pass_percent")
   quizQuestions               QuizQuestion[]
   quizAttempts                QuizAttempt[]
+  testUnlocks                 TestUnlock[]
   assignedProjectsForStudents AssignedProjectsForStudent[]
   parts                       QualificationProjectsPartsRelation[]
   tags                        QualificationProjectsTagsRelation[]
@@ -297,15 +298,17 @@ model Student {
   competences     StudentCompetence[]
   unitCompletions StudentQualificationUnitCompletion[]
   quizAttempts    QuizAttempt[]
+  testUnlocks     TestUnlock[]
 
   @@map("students")
 }
 
 model StudentGroup {
-  id        Int       @id @default(autoincrement())
-  groupName String    @unique
-  teachers  Teacher[]
-  students  Student[]
+  id          Int          @id @default(autoincrement())
+  groupName   String       @unique
+  teachers    Teacher[]
+  students    Student[]
+  testUnlocks TestUnlock[]
 }
 
 model SupervisedStudentsByJobSupervisor {
@@ -497,11 +500,13 @@ enum ProjectType {
   @@map("enum_project_type")
 }
 
-/// A question of a quick test; it is answered right when exactly its right options are chosen.
+/// A question of a quick test or a test. A multiple choice question is answered right when
+/// exactly its right options are chosen; an open one (only in a test, #83) a teacher reviews.
 model QuizQuestion {
   id        Int                  @id @default(autoincrement())
   projectId Int                  @map("project_id")
   orderIndex Int                 @map("order_index")
+  type      QuizQuestionType     @default(CHOICE)
   text      String
   project   QualificationProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
   options   QuizOption[]
@@ -554,4 +559,28 @@ model NewUserAnnouncement {
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("new_user_announcements")
+}
+
+enum QuizQuestionType {
+  CHOICE
+  OPEN
+
+  @@map("enum_quiz_question_type")
+}
+
+/// A teacher opened a test (#83) to a student or a group before its theme is done.
+model TestUnlock {
+  id           Int                  @id @default(autoincrement())
+  projectId    Int                  @map("project_id")
+  studentId    Int?                 @map("student_id")
+  groupId      Int?                 @map("group_id")
+  unlockedById Int?                 @map("unlocked_by_id")
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  project      QualificationProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  student      Student?             @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  group        StudentGroup?        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, studentId])
+  @@unique([projectId, groupId])
+  @@map("test_unlocks")
 }
