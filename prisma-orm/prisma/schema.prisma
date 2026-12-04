@@ -365,6 +365,8 @@ model User {
   students       Student?
   teachers       Teacher?
   announcement   NewUserAnnouncement?
+  activities     ActivityLog[]  @relation("ActivityActor")
+  activityAbout  ActivityLog[]  @relation("ActivitySubject")
 
   @@map("users")
 }
@@ -650,4 +652,31 @@ model ExternalResult {
 
   @@index([projectId, createdAt])
   @@map("external_results")
+}
+
+/// Who did what and when (#93): logins, events of projects, tests and group works, osaamiset,
+/// HOKS and staff, and the views a user opened. Old entries are removed after
+/// ACTIVITY_LOG_RETENTION_DAYS. No content (plans, reports, answers) is stored here.
+model ActivityLog {
+  id            Int      @id @default(autoincrement())
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// e.g. LOGIN, PROJECT_START, PROJECT_VIEW; the list is in prisma-orm/activity.ts.
+  action        String   @db.VarChar(48)
+  /// Who did it; null when done by the system (e.g. an external check) or an unknown user.
+  userId        Int?     @map("user_id")
+  /// The user it concerns: the student of a project, or the staff member whose role changed.
+  subjectUserId Int?     @map("subject_user_id")
+  /// The project or theme; no foreign key, so the entry stays when they are removed.
+  projectId     Int?     @map("project_id")
+  partId        Int?     @map("part_id")
+  details       Json?
+  user          User?    @relation("ActivityActor", fields: [userId], references: [id], onDelete: SetNull)
+  subjectUser   User?    @relation("ActivitySubject", fields: [subjectUserId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([subjectUserId, createdAt])
+  @@index([projectId, createdAt])
+  @@index([partId, createdAt])
+  @@map("activity_log")
 }

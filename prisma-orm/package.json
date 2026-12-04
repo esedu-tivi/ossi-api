@@ -37,6 +37,10 @@
     "./validate-env": {
       "import": "./dist/validate-env.js",
       "types": "./dist/validate-env.d.ts"
+    },
+    "./activity": {
+      "import": "./dist/activity.js",
+      "types": "./dist/activity.d.ts"
     }
   }
 }

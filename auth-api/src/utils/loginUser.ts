@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import prisma, { enumUsersScope, type StudentGroup } from "prisma-orm";
+import { logActivity } from "prisma-orm/activity";
 
 export interface LoginIdentity {
     /** Stable external id (Entra object id). */
@@ -31,6 +32,7 @@ export async function findOrCreateUser(identity: LoginIdentity) {
         await transaction.$queryRaw`LOCK TABLE "users" IN ACCESS EXCLUSIVE MODE`
 
         const isUserInDatabase = await transaction.user.findFirst({ where: { oid } }) != null;
+        const firstLogin = !isUserInDatabase;
 
         if (!isUserInDatabase) {
             const createdUser = await transaction.user.create({
@@ -109,15 +111,39 @@ export async function findOrCreateUser(identity: LoginIdentity) {
             archived: user.archived === true,
             /** For the user interface; the services read the role from the database. */
             teacherRole: scope === enumUsersScope.TEACHER && profile && "role" in profile ? profile.role : null,
-            profile
+            profile,
+            /** The user was created now. For the activity log; not put in the token. */
+            firstLogin,
         };
     });
 }
 
 export type LoggedInUser = Awaited<ReturnType<typeof findOrCreateUser>>;
 
-export function signUserToken(userData: LoggedInUser) {
+export function signUserToken({ firstLogin: _firstLogin, ...userData }: LoggedInUser) {
     return jwt.sign(userData, process.env.JWT_SECRET_KEY ?? "", {
         expiresIn: "1d"
+    });
+}
+
+/** Logs a login (#93): the first one separately, and a refused one with the reason. */
+export async function logLogin(userData: LoggedInUser, method: string) {
+    await logActivity({
+        action: userData.archived ? "LOGIN_FAILED" : userData.firstLogin ? "FIRST_LOGIN" : "LOGIN",
+        userId: userData.id,
+        subjectUserId: userData.id,
+        details: userData.archived ? { method, reason: "Tunnus ei ole käytössä" } : { method },
+    });
+}
+
+/** Logs a login that failed before the user was known, e.g. an invalid token or a disallowed account. */
+export async function logFailedLogin(method: string, reason: string, email?: string | null) {
+    const user = email ? await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true } }).catch(() => null) : null;
+    await logActivity({
+        action: "LOGIN_FAILED",
+        userId: user?.id ?? null,
+        subjectUserId: user?.id ?? null,
+        // An unknown account's email is kept to find out why someone cannot log in.
+        details: { method, reason, ...(email && !user ? { email: email.slice(0, 128) } : {}) },
     });
 }

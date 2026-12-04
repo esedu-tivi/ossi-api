@@ -14,6 +14,7 @@ import { HttpError } from "../classes/HttpError.js";
 import { parseId } from "../utils/middleware.js";
 import { assertCanActForStudent, getRequester } from "../utils/requester.js";
 import type { RequestWithId } from "../types.js";
+import { logActivity } from "prisma-orm/activity";
 
 const router = express.Router();
 
@@ -142,6 +143,10 @@ router.post("/students/:id", parseId, async (req: RequestWithId, res, next) => {
             create: { studentId: req.id, competenceRequirementId, ...details, acknowledgedById },
             update: { ...details, acknowledgedById, unitCompletionId: null, acknowledgedAt: new Date() },
         })));
+        await logActivity({
+            action: "COMPETENCE_ACKNOWLEDGE", userId: acknowledgedById, subjectUserId: req.id, projectId: details.projectId ?? null,
+            details: { competenceIds, method: details.method },
+        });
         res.json({ status: 200, success: true, acknowledged: competenceIds.length });
     } catch (error) {
         next(error);
@@ -161,6 +166,7 @@ router.delete("/students/:id/:competenceId", parseId, async (req: RequestWithId,
             throw new HttpError(400, "Osaaminen on kuitattu koko tutkinnon osan mukana. Peru tutkinnon osan kuittaus.");
         }
         await prisma.studentCompetence.delete({ where: { studentId_competenceRequirementId: { studentId: req.id, competenceRequirementId } } });
+        await logActivity({ action: "COMPETENCE_ACKNOWLEDGE_CANCEL", userId: getRequester(req)?.id, subjectUserId: req.id, details: { competenceIds: [competenceRequirementId] } });
         res.json({ status: 200, success: true });
     } catch (error) {
         next(error);
@@ -199,6 +205,10 @@ router.post("/students/:id/units/:unitId", parseId, async (req: RequestWithId, r
             });
             return { completionId: completion.id, acknowledged: added.length, alreadyAcknowledged: already.size };
         });
+        await logActivity({
+            action: "COMPETENCE_ACKNOWLEDGE", userId: acknowledgedById, subjectUserId: req.id,
+            details: { qualificationUnitId, method, acknowledged: result.acknowledged },
+        });
         res.json({ status: 200, success: true, ...result });
     } catch (error) {
         next(error);
@@ -215,6 +225,7 @@ router.delete("/students/:id/units/:unitId", parseId, async (req: RequestWithId,
         if (!completion) throw new HttpError(404, "Tutkinnon osaa ei ole kuitattu.");
         // Its osaamiset go with it (onDelete: Cascade); others stay.
         await prisma.studentQualificationUnitCompletion.delete({ where: { id: completion.id } });
+        await logActivity({ action: "COMPETENCE_ACKNOWLEDGE_CANCEL", userId: getRequester(req)?.id, subjectUserId: req.id, details: { qualificationUnitId } });
         res.json({ status: 200, success: true });
     } catch (error) {
         next(error);

@@ -410,6 +410,23 @@ class StudentManagementAPI extends RESTDataSource {
         return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/external-results`);
     }
 
+    async getActivityLog(filters: Record<string, unknown>) {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(filters)) {
+            if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
+        }
+        const response = await this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/activity`, { params });
+        // The details are free-form: they are passed on as a JSON string.
+        return {
+            ...response,
+            entries: response.entries?.map(entry => ({ ...entry, details: entry.details == null ? null : JSON.stringify(entry.details) })),
+        };
+    }
+
+    async logView(body) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/activity/views`, { body });
+    }
+
     async createExternalKey(projectId) {
         return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/external-key`, { body: {} });
     }

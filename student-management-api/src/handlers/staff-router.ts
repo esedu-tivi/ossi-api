@@ -11,6 +11,8 @@ import prisma, { type TeacherRole } from "prisma-orm";
 import { HttpError } from "../classes/HttpError.js";
 import { parseId } from "../utils/middleware.js";
 import type { RequestWithId } from "../types.js";
+import { logActivity } from "prisma-orm/activity";
+import { getRequester } from "../utils/requester.js";
 
 const router = express.Router();
 
@@ -74,6 +76,12 @@ router.put("/:id/role", parseId, async (req: RequestWithId, res, next) => {
         if (teacher.role === "ADMIN" && role !== "ADMIN") await assertAnotherAdmin(req.id);
 
         const updated = await prisma.teacher.update({ where: { userId: req.id }, data: { role }, select: staffSelect });
+        if (teacher.role !== role) {
+            await logActivity({
+                action: teacher.role === "PENDING" ? "STAFF_APPROVE" : "STAFF_ROLE_CHANGE",
+                userId: getRequester(req)?.id, subjectUserId: req.id, details: { from: teacher.role, to: role },
+            });
+        }
         res.json({ status: 200, success: true, staff: toStaff(updated) });
     } catch (error) {
         next(error);
@@ -85,6 +93,7 @@ router.post("/:id/archive", parseId, async (req: RequestWithId, res, next) => {
         const teacher = await findTeacher(req.id);
         if (teacher.role === "ADMIN") await assertAnotherAdmin(req.id);
         await prisma.user.update({ where: { id: req.id }, data: { archived: true } });
+        await logActivity({ action: "STAFF_ARCHIVE", userId: getRequester(req)?.id, subjectUserId: req.id, details: { role: teacher.role } });
         res.json({ status: 200, success: true, staff: toStaff(await findTeacher(req.id)) });
     } catch (error) {
         next(error);
@@ -99,6 +108,7 @@ router.post("/:id/restore", parseId, async (req: RequestWithId, res, next) => {
             // A restored teacher is approved again before they can do anything.
             prisma.teacher.update({ where: { userId: req.id }, data: { role: "PENDING" } }),
         ]);
+        await logActivity({ action: "STAFF_RESTORE", userId: getRequester(req)?.id, subjectUserId: req.id });
         res.json({ status: 200, success: true, staff: toStaff(await findTeacher(req.id)) });
     } catch (error) {
         next(error);

@@ -17,6 +17,7 @@ import { assertCanActForStudent, getRequester, isStudent } from "../utils/reques
 import { isLockedForStudent, reviewNotification, statusChange, type ProjectStatus } from "../utils/project-status.js";
 import { assertWorktimeEntryEditable, checkWorktimeEntry } from "../utils/worktime.js";
 import { teachersOfStudentProject } from "../utils/teacher-scope.js";
+import { logActivity } from "prisma-orm/activity";
 
 const router = express.Router();
 
@@ -407,6 +408,7 @@ router.post("/:id/assigned_qualification_units", parseId, async (req: RequestWit
                 skipDuplicates: true
             })
         })
+        await logActivity({ action: "HOKS_UNIT_ADD", userId: getRequester(req)?.id, subjectUserId: req.id, details: { qualificationUnitId } })
 
         res.json({
             status: 200,
@@ -445,6 +447,7 @@ router.delete("/:id/assigned_qualification_units/:unitId", parseId, async (req: 
                 where: { studentId: req.id, qualificationUnitId }
             })
         })
+        await logActivity({ action: "HOKS_UNIT_REMOVE", userId: getRequester(req)?.id, subjectUserId: req.id, details: { qualificationUnitId } })
 
         res.json({
             status: 200,
@@ -463,7 +466,8 @@ router.post("/assignProjectToStudent", async (req: RequestWithAssignProjectToStu
 
         const parsedStudentId = parseInt(studentId)
         const parsedProjectId = parseInt(projectId)
-        assertCanActForStudent(getRequester(req), parsedStudentId)
+        const requester = getRequester(req)
+        assertCanActForStudent(requester, parsedStudentId)
 
         const student = await prisma.student.findUnique({ where: { userId: parsedStudentId } })
 
@@ -521,6 +525,7 @@ router.post("/assignProjectToStudent", async (req: RequestWithAssignProjectToStu
             })
             return assignedProject
         })
+        await logActivity({ action: "PROJECT_START", userId: requester?.id, subjectUserId: parsedStudentId, projectId: parsedProjectId })
 
         res.json({
             status: 200,
@@ -578,6 +583,10 @@ router.delete("/unassignProjectFromStudent", async (req, res, next) => {
                 }
             })
             return membership ? others : []
+        })
+        await logActivity({
+            action: "PROJECT_CANCEL", userId: requester?.id, subjectUserId: parsedStudentId, projectId: parsedProjectId,
+            details: leftTeam.length ? { leftTeam: true } : null,
         })
 
         if (leftTeam.length) {
@@ -771,6 +780,17 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
             }
             return { updated, acknowledged, mates }
         })
+
+        if (changesStatus) {
+            const action = ({ RETURNED: "PROJECT_RETURN", WORKING: "PROJECT_RETURN_CANCEL", ACCEPTED: "PROJECT_ACCEPT", REJECTED: "PROJECT_REJECT" } as const)[nextStatus]
+            await logActivity([parsedStudentId, ...mates].map(subjectUserId => ({
+                action, userId: requester?.id, subjectUserId, projectId: parsedProjectId,
+                details: {
+                    ...(mates.length ? { team: true } : {}),
+                    ...(nextStatus === "ACCEPTED" && subjectUserId === parsedStudentId ? { acknowledged } : {}),
+                },
+            })))
+        }
 
         if (changesStatus && nextStatus === "RETURNED") {
             const teacherIds = await teachersOfStudentProject(parsedStudentId, parsedProjectId)
