@@ -128,6 +128,21 @@ const createWorktimeEntry = async (parent, args, context, info) => {
 const saveQuiz = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.saveQuiz(args)
 }
+const formProjectTeam = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.formProjectTeam(args.projectId, args.studentIds ?? undefined)
+}
+const joinProjectTeam = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.joinProjectTeam(args.projectId, args.teamId)
+}
+const leaveProjectTeam = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.leaveProjectTeam(args.projectId, args.teamId)
+}
+const moveTeamMember = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.moveTeamMember(args.projectId, args.teamId, args.studentId)
+}
+const removeTeamMember = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.removeTeamMember(args.projectId, args.teamId, args.studentId)
+}
 const unlockTest = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.unlockTest(args)
 }
@@ -281,6 +296,11 @@ export const Mutation = {
     submitQuizAttempt,
     unlockTest,
     removeTestUnlock,
+    formProjectTeam,
+    joinProjectTeam,
+    leaveProjectTeam,
+    moveTeamMember,
+    removeTeamMember,
     acknowledgeCompetences,
     removeCompetenceAcknowledgement,
     acknowledgeQualificationUnit,

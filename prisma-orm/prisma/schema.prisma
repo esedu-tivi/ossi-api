@@ -141,6 +141,10 @@ model QualificationProject {
   quizQuestions               QuizQuestion[]
   quizAttempts                QuizAttempt[]
   testUnlocks                 TestUnlock[]
+  /// A group work's team size (issue #84): it starts with groupMin members, at most groupMax.
+  groupMin                    Int                                  @default(2) @map("group_min")
+  groupMax                    Int                                  @default(4) @map("group_max")
+  teams                       ProjectTeam[]
   assignedProjectsForStudents AssignedProjectsForStudent[]
   parts                       QualificationProjectsPartsRelation[]
   tags                        QualificationProjectsTagsRelation[]
@@ -299,6 +303,7 @@ model Student {
   unitCompletions StudentQualificationUnitCompletion[]
   quizAttempts    QuizAttempt[]
   testUnlocks     TestUnlock[]
+  teamMemberships ProjectTeamMember[]
 
   @@map("students")
 }
@@ -583,4 +588,42 @@ model TestUnlock {
   @@unique([projectId, studentId])
   @@unique([projectId, groupId])
   @@map("test_unlocks")
+}
+
+enum ProjectTeamStatus {
+  /// Waiting for team mates.
+  WAITING
+  /// Started: every member has the project at work.
+  STARTED
+
+  @@map("enum_project_team_status")
+}
+
+/// A team doing a group work (#84). Each member has their own assigned project (status,
+/// worktime); the plan, report, return and review are kept the same for the whole team.
+model ProjectTeam {
+  id        Int                  @id @default(autoincrement())
+  projectId Int                  @map("project_id")
+  status    ProjectTeamStatus    @default(WAITING)
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  startedAt DateTime?            @map("started_at") @db.Timestamptz(6)
+  project   QualificationProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  members   ProjectTeamMember[]
+
+  @@index([projectId])
+  @@map("project_teams")
+}
+
+model ProjectTeamMember {
+  teamId    Int         @map("team_id")
+  /// The team's project: a student is in one team of a project.
+  projectId Int         @map("project_id")
+  studentId Int         @map("student_id")
+  joinedAt  DateTime    @default(now()) @map("joined_at") @db.Timestamptz(6)
+  team      ProjectTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  student   Student     @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+
+  @@id([teamId, studentId])
+  @@unique([projectId, studentId])
+  @@map("project_team_members")
 }

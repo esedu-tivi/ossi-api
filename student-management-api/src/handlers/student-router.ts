@@ -1,3 +1,4 @@
+import { teamMateIds } from "../utils/project-teams.js";
 import { testAccess } from "../utils/test-access.js";
 import { acknowledgeProjectCompetences } from "../utils/project-competences.js";
 import express, { type Request } from "express";
@@ -477,6 +478,10 @@ router.post("/assignProjectToStudent", async (req: RequestWithAssignProjectToStu
                 throw new HttpError(404, "project not found")
             }
 
+            // A group work is started as a team (#84).
+            if (project.type === "GROUP") {
+                throw new HttpError(400, "Ryhmätyö aloitetaan ryhmässä: perusta ryhmä tai liity odottavaan ryhmään.")
+            }
             // A test opens when its theme is done or a teacher opens it (#83).
             if (project.type === "TEST" && !(await testAccess(parsedStudentId, parsedProjectId)).open) {
                 throw new HttpError(403, "Testi ei ole vielä auki: tee ensin teeman muut projektit.")
@@ -555,6 +560,11 @@ router.delete("/unassignProjectFromStudent", async (req, res, next) => {
             if (isStudent(requester) && (assignedProject.projectStatus ?? "WORKING") !== "WORKING") {
                 throw new HttpError(400, "Vain työn alla olevan projektin valinnan voi perua.")
             }
+            // A student cannot leave a started group work alone (#84); a teacher moves them.
+            if (isStudent(requester) && (await teamMateIds(transaction, parsedStudentId, parsedProjectId)).length > 1) {
+                throw new HttpError(400, "Aloitetusta ryhmätyöstä ei voi poistua. Pyydä opettajaa siirtämään sinut.")
+            }
+            await transaction.projectTeamMember.deleteMany({ where: { projectId: parsedProjectId, studentId: parsedStudentId } })
             await transaction.assignedProjectsForStudent.delete({
                 where: {
                     studentId_projectId: {
@@ -713,24 +723,34 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
                 requester,
                 report: updateFields.projectReport,
                 teacherComment: updateFields.teacherComment ?? current.teacherComment,
-                worktimeEntries: await prisma.worktimeEntries.count({ where: { studentId: parsedStudentId, projectId: parsedProjectId } }),
+                // A team's return needs worktime from any member (#84).
+                worktimeEntries: await prisma.worktimeEntries.count({ where: { studentId: { in: await teamMateIds(prisma, parsedStudentId, parsedProjectId) }, projectId: parsedProjectId } }),
                 projectType: (await prisma.qualificationProject.findUnique({ where: { id: parsedProjectId }, select: { type: true } }))?.type,
             })
         }
 
-        // A teacher's acceptance acknowledges the project's osaamiset with it (#62).
-        const { updated, acknowledged } = await prisma.$transaction(async tx => {
+        // A teacher's acceptance acknowledges the project's osaamiset with it (#62). In a group work
+        // (#84) the plan, the report and the status are the team's: they are saved for every member.
+        const { updated, acknowledged, mates } = await prisma.$transaction(async tx => {
             const updated = await tx.assignedProjectsForStudent.update({
                 where,
                 data: { ...updateFields, ...statusFields },
             })
-            const acknowledged = changesStatus && nextStatus === "ACCEPTED"
-                ? (await acknowledgeProjectCompetences(tx, {
-                    studentId: parsedStudentId, projectId: parsedProjectId,
-                    acknowledgedById: requester?.type === "TEACHER" ? requester.id : null,
-                })).acknowledged
-                : 0
-            return { updated, acknowledged }
+            const mates = (await teamMateIds(tx, parsedStudentId, parsedProjectId)).filter(id => id !== parsedStudentId)
+            const shared = Object.fromEntries(Object.entries({ ...updateFields, ...statusFields })
+                .filter(([field]) => !["startDate", "deadlineDate"].includes(field)))
+            if (mates.length && Object.keys(shared).length) {
+                await tx.assignedProjectsForStudent.updateMany({ where: { projectId: parsedProjectId, studentId: { in: mates } }, data: shared })
+            }
+            const acknowledgedById = requester?.type === "TEACHER" ? requester.id : null
+            let acknowledged = 0
+            if (changesStatus && nextStatus === "ACCEPTED") {
+                for (const studentId of [parsedStudentId, ...mates]) {
+                    const result = await acknowledgeProjectCompetences(tx, { studentId, projectId: parsedProjectId, acknowledgedById })
+                    if (studentId === parsedStudentId) acknowledged = result.acknowledged
+                }
+            }
+            return { updated, acknowledged, mates }
         })
 
         if (changesStatus && nextStatus === "RETURNED") {
@@ -754,7 +774,9 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
                 }
             });
         } else if (changesStatus && (nextStatus === "ACCEPTED" || nextStatus === "REJECTED")) {
-            publishNotification(reviewNotification(parsedStudentId, parsedProjectId, nextStatus, updated.teacherComment, acknowledged))
+            for (const studentId of [parsedStudentId, ...mates]) {
+                publishNotification(reviewNotification(studentId, parsedProjectId, nextStatus, updated.teacherComment, acknowledged))
+            }
         }
 
         res.json({
