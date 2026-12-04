@@ -110,6 +110,8 @@ test('adding projects works with references', async () => {
     isActive: true,
     type: 'NORMAL',
     passPercent: 80,
+    groupMin: 2,
+    groupMax: 4,
     parts: [part],
     tags: [tag],
     competenceRequirements: [competenceRequirement]
@@ -130,6 +132,8 @@ test('updating projects works with empty references', async () => {
     isActive: false,
     type: 'NORMAL',
     passPercent: 80,
+    groupMin: 2,
+    groupMax: 4,
     parts: [],
     tags: [],
     competenceRequirements: [],
@@ -188,6 +192,8 @@ test('updating projects works with references', async () => {
     isActive: false,
     type: 'NORMAL',
     passPercent: 80,
+    groupMin: 2,
+    groupMax: 4,
     parts: [part],
     tags: [tag],
     competenceRequirements: [competenceRequirement]

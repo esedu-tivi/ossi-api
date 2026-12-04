@@ -30,6 +30,8 @@ export const TEACHER_ROLE_RULES: Rule[] = [
     { methods: ["PATCH"], path: /^\/qualification\/projects\/\d+\/change_status$/, roles: REVIEWERS },
     // A teacher opens a test to a student or a group (#83).
     { methods: WRITE, path: /^\/qualification\/projects\/\d+\/unlocks(\/\d+)?$/, roles: REVIEWERS },
+    // A teacher forms group work teams and moves students (#84).
+    { methods: WRITE, path: /^\/qualification\/projects\/\d+\/teams(\/.*)?$/, roles: REVIEWERS },
     { methods: WRITE, path: /^\/qualification\//, roles: ADMIN },
     { methods: WRITE, path: /^\/legacy-ossi\//, roles: ADMIN },
     // Roles and approval of staff.

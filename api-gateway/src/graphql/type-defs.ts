@@ -236,6 +236,42 @@ const newLocal = `#graphql
         text: String
     }
 
+    "A group work's team (#84): waiting for team mates, or started."
+    type ProjectTeam {
+        id: ID!
+        status: String!
+        members: [ProjectTeamMember!]!
+        createdAt: DateTime
+        startedAt: DateTime
+    }
+
+    type ProjectTeamMember {
+        studentId: ID!
+        firstName: String
+        lastName: String
+        groupName: String
+    }
+
+    type ProjectTeamsResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        groupMin: Int
+        groupMax: Int
+        "The requesting student's team."
+        myTeamId: ID
+        teams: [ProjectTeam!]
+    }
+
+    type ProjectTeamResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        "The team started (or was started before) when the student joined."
+        started: Boolean
+        team: ProjectTeam
+    }
+
     "Whether a test is open to a student (#83), and what is still to do."
     type TestAccess {
         open: Boolean!
@@ -300,6 +336,9 @@ const newLocal = `#graphql
         passPercent: Int!
         "For a student, whether a test (type TEST) is open to them (#83); null otherwise."
         testAccess: TestAccess
+        "A group work's team size (#84): it starts with groupMin members, at most groupMax."
+        groupMin: Int!
+        groupMax: Int!
         tags: [QualificationProjectTag!]!
     }
 
@@ -1380,6 +1419,8 @@ const newLocal = `#graphql
 
     input CreateProjectInput {
         type: ProjectType
+        groupMin: Int
+        groupMax: Int
         name: String!
         description: String!
         materials: String!
@@ -1392,6 +1433,8 @@ const newLocal = `#graphql
 
     input UpdateProjectInput {
         type: ProjectType
+        groupMin: Int
+        groupMax: Int
         name: String
         description: String
         materials: String
@@ -1493,6 +1536,8 @@ const newLocal = `#graphql
         testAccess(projectId: ID!, studentId: ID!): TestAccessResponse! @authenticatedAsTeacher
         "The students and groups a test is opened to (#83)."
         testUnlocks(projectId: ID!): TestUnlocksResponse! @authenticatedAsTeacher
+        "A group work's teams (#84): a student sees the ones to join and their own."
+        projectTeams(projectId: ID!): ProjectTeamsResponse! @authenticated
         "Teacher: returned projects of the teacher's students (groups, projects taught, followed tags), oldest first."
         projectsToReview: ProjectsToReviewResponse! @authenticatedAsTeacher
         "A student's worktime entries: in a period, of one project, or only general study time (general: true)."
@@ -1591,6 +1636,13 @@ const newLocal = `#graphql
         createWorktimeEntry(studentId:ID! , projectId:ID, entry: StudentWorktimeInput): WorktimeEntryResponse @authenticated
         "Teacher or counselor: acknowledge osaamiset for a student. RECOGNITION needs a description, WORKPLACE the student's internship."
         saveQuiz(projectId: ID!, passPercent: Int, questions: [QuizQuestionInput!]!): SaveQuizResponse! @authenticatedAsTeacher
+        "A student forms a team of a group work; a teacher with studentIds, starting it at once (#84)."
+        formProjectTeam(projectId: ID!, studentIds: [ID!]): ProjectTeamResponse! @authenticated
+        joinProjectTeam(projectId: ID!, teamId: ID!): ProjectTeamResponse! @authenticatedAsStudent
+        leaveProjectTeam(projectId: ID!, teamId: ID!): ProjectTeamResponse! @authenticatedAsStudent
+        "A teacher moves a student to a team (#84)."
+        moveTeamMember(projectId: ID!, teamId: ID!, studentId: ID!): ProjectTeamResponse! @authenticatedAsTeacher
+        removeTeamMember(projectId: ID!, teamId: ID!, studentId: ID!): ProjectTeamResponse! @authenticatedAsTeacher
         "Opens a test to a student or a group (#83)."
         unlockTest(projectId: ID!, studentId: ID, groupId: ID): TestUnlockResponse! @authenticatedAsTeacher
         removeTestUnlock(projectId: ID!, unlockId: ID!): TestUnlockResponse! @authenticatedAsTeacher

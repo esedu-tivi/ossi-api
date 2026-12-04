@@ -406,6 +406,30 @@ class StudentManagementAPI extends RESTDataSource {
         return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/test-access`, { params });
     }
 
+    async getProjectTeams(projectId) {
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/teams`);
+    }
+
+    async formProjectTeam(projectId, studentIds?: string[]) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/teams`, { body: studentIds ? { studentIds } : {} });
+    }
+
+    async joinProjectTeam(projectId, teamId) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/teams/${teamId}/join`, { body: {} });
+    }
+
+    async leaveProjectTeam(projectId, teamId) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/teams/${teamId}/leave`, { body: {} });
+    }
+
+    async moveTeamMember(projectId, teamId, studentId) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/teams/${teamId}/members`, { body: { studentId } });
+    }
+
+    async removeTeamMember(projectId, teamId, studentId) {
+        return this.delete(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/teams/${teamId}/members/${studentId}`);
+    }
+
     async getTestUnlocks(projectId) {
         return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/unlocks`);
     }

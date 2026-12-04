@@ -1,3 +1,4 @@
+import { teamMateIds } from "../utils/project-teams.js";
 import { acknowledgeProjectCompetences } from "../utils/project-competences.js";
 import express, { type NextFunction, type Response } from "express";
 import { parseId } from "../utils/middleware.js";
@@ -24,9 +25,26 @@ interface ProjectBody {
     isActive: boolean
     /** NORMAL when not given (issue #82). */
     type?: string
+    groupMin?: number
+    groupMax?: number
 }
 
 const PROJECT_TYPES = ["NORMAL", "QUICK_TEST", "GROUP", "TEST", "EXTERNAL"] as const;
+
+/** A group work's team size (#84) from a request: only the given fields, 1 ≤ min ≤ max ≤ 10. */
+function groupSize(body: { groupMin?: unknown, groupMax?: unknown }) {
+    const out: { groupMin?: number, groupMax?: number } = {};
+    for (const field of ["groupMin", "groupMax"] as const) {
+        if (body[field] === undefined || body[field] === null) continue;
+        const value = Number(body[field]);
+        if (!Number.isInteger(value) || value < 1 || value > 10) throw new HttpError(400, "Ryhmän koon pitää olla 1–10.");
+        out[field] = value;
+    }
+    if (out.groupMin !== undefined && out.groupMax !== undefined && out.groupMin > out.groupMax) {
+        throw new HttpError(400, "Ryhmän vähimmäiskoko ei voi olla suurempi kuin enimmäiskoko.");
+    }
+    return out;
+}
 
 /** The project's type from a request, or undefined when not given. */
 function projectType(value: unknown) {
@@ -187,6 +205,7 @@ router.post("/", async (req, res, next) => {
                     duration: Number(project.duration),
                     isActive: project.isActive,
                     type,
+                    ...groupSize(project),
                     competenceRequirements: {
                         create: [...new Set(project.competenceRequirements.map(Number))]
                             .map(id => ({ qualificationCompetenceRequirementId: id }))
@@ -323,6 +342,7 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
                     duration: Number(updatedProjectFields.duration),
                     isActive: updatedProjectFields.isActive,
                     ...(projectType(updatedProjectFields.type) ? { type: projectType(updatedProjectFields.type) } : {}),
+                    ...groupSize(updatedProjectFields),
                     parts: {
                         create: projectAddedToParts.map((id, index) => ({
                             qualificationUnitPartId: Number(id),
@@ -433,22 +453,29 @@ router.patch("/:id/change_status", parseId, async (req: RequestWithId, res: Resp
             throw new HttpError(400, "competenceIds pitää olla lista.")
         }
         const statusFields = statusChange(current, status, { requester, teacherComment: teacherComment ?? undefined, worktimeEntries: 0 })
-        // The acceptance and its acknowledgements are saved together.
-        const { project, acknowledged } = await prisma.$transaction(async tx => {
-            const project = await tx.assignedProjectsForStudent.update({
-                where,
-                data: { ...statusFields, ...(teacherComment !== undefined ? { teacherComment } : {}) },
-            })
-            const acknowledged = status === "ACCEPTED"
-                ? (await acknowledgeProjectCompetences(tx, {
-                    studentId: Number(studentId), projectId: req.id, competenceIds,
-                    acknowledgedById: requester?.type === "TEACHER" ? requester.id : null,
-                })).acknowledged
-                : 0
-            return { project, acknowledged }
+        // The acceptance and its acknowledgements are saved together; a group work's review is
+        // the whole team's (#84).
+        const { project, acknowledged, members } = await prisma.$transaction(async tx => {
+            const members = await teamMateIds(tx, Number(studentId), req.id)
+            const data = { ...statusFields, ...(teacherComment !== undefined ? { teacherComment } : {}) }
+            const project = await tx.assignedProjectsForStudent.update({ where, data })
+            await tx.assignedProjectsForStudent.updateMany({ where: { projectId: req.id, studentId: { in: members.filter(id => id !== Number(studentId)) } }, data })
+            let acknowledged = 0
+            if (status === "ACCEPTED") {
+                for (const memberId of members) {
+                    const result = await acknowledgeProjectCompetences(tx, {
+                        studentId: memberId, projectId: req.id, competenceIds,
+                        acknowledgedById: requester?.type === "TEACHER" ? requester.id : null,
+                    })
+                    if (memberId === Number(studentId)) acknowledged = result.acknowledged
+                }
+            }
+            return { project, acknowledged, members }
         })
 
-        publishNotification(reviewNotification(project.studentId, project.projectId, status, project.teacherComment, acknowledged))
+        for (const memberId of members) {
+            publishNotification(reviewNotification(memberId, project.projectId, status, project.teacherComment, acknowledged))
+        }
 
         return res.json({
             status: 200,
