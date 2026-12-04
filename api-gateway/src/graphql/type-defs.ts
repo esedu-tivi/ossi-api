@@ -685,7 +685,20 @@ const newLocal = `#graphql
 
     # --- Unions ---
 
-    union Notification = ProjectReturnNotification | ProjectUpdateNotification | ProjectStatusChangeNotification
+    "A user's first login, for the admins: a student or a staff member waiting for approval."
+    type NewUserNotification {
+        id: ID!
+        userId: ID!
+        scope: String!
+        name: String!
+        email: String
+        groupName: String
+        message: String!
+        hasBeenRead: Boolean!
+        time: DateTime!
+    }
+
+    union Notification = ProjectReturnNotification | ProjectUpdateNotification | ProjectStatusChangeNotification | NewUserNotification
 
     #--- End of Unions
 

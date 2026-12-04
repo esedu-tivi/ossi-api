@@ -24,6 +24,10 @@ export const ProjectUpdateNotification = Notification.discriminator("ProjectUpda
     new Schema({ projectId: Number, updateMessage: String }, { discriminatorKey: "kind" }
     ));
 
+/** A user's first login, for the admins. */
+export const NewUserNotification = Notification.discriminator("NewUserNotification",
+    new Schema({ userId: Number, scope: String, name: String, email: String, groupName: String, message: String }, { discriminatorKey: "kind" }));
+
 export const ProjectStatusChangeNotification = Notification.discriminator("ProjectStatusChangeNotification",
     new Schema({ projectId: Number, message: String, status: { type: String, enum: ["ACCEPTED", "REJECTED"] }, teacherComment: String }, { discriminatorKey: "kind" }
     ));

@@ -85,6 +85,11 @@ export async function findOrCreateUser(identity: LoginIdentity) {
                     }
                 })
             }
+
+            // The admins are told of the first login (the student management API sends it).
+            if (createdUser && (scope === enumUsersScope.STUDENT || scope === enumUsersScope.TEACHER)) {
+                await transaction.newUserAnnouncement.create({ data: { userId: createdUser.id } })
+            }
         }
 
         const user = await transaction.user.findFirst({ where: { oid } });

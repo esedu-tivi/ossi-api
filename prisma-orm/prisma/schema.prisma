@@ -351,6 +351,7 @@ model User {
   jobSupervisors JobSupervisor?
   students       Student?
   teachers       Teacher?
+  announcement   NewUserAnnouncement?
 
   @@map("users")
 }
@@ -538,4 +539,19 @@ model QuizAttempt {
 
   @@index([studentId, projectId])
   @@map("quiz_attempts")
+}
+
+/// A user's first login, to be told to the admins: an OSSI notification at once, and an email
+/// at once of staff (they wait for approval) or in the daily summary of students. Written when
+/// the user is created; the times tell what has been sent, so nothing is sent twice.
+model NewUserAnnouncement {
+  userId     Int       @id @map("user_id")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// The admins' OSSI notification (and a staff member's email) was sent.
+  notifiedAt DateTime? @map("notified_at") @db.Timestamptz(6)
+  /// The student was in the admins' daily summary email (or no summary is needed).
+  digestedAt DateTime? @map("digested_at") @db.Timestamptz(6)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("new_user_announcements")
 }
