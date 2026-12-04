@@ -41,6 +41,10 @@ export function statusChange(
                 ? "Testi palautetaan vastaamalla kysymyksiin."
                 : "Pikatesti hyväksytään vastaamalla kysymyksiin, ei palauttamalla.");
         }
+        // An external task is checked by another system (#85).
+        if (options.projectType === "EXTERNAL") {
+            throw new HttpError(400, "Ulkoinen tehtävä tarkistetaan toisessa järjestelmässä, eikä sitä palauteta OSSIssa.");
+        }
         if (from !== "WORKING" && from !== "REJECTED") {
             throw new HttpError(400, from === "RETURNED" ? "Projekti on jo palautettu." : "Hyväksyttyä projektia ei voi palauttaa.");
         }

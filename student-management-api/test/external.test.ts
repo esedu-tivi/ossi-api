@@ -84,3 +84,13 @@ test('refused results are logged with the reason; a replaced key no longer works
   const named = (await api.get(`/qualification/projects/${project}/external-results`).set(authAs(teacher, 'TEACHER')).expect(200)).body.results[0];
   assert.ok(named.studentName && named.studentId === student);
 });
+
+test('an external task is not returned in OSSI', async () => {
+  await prisma.assignedProjectsForStudent.create({ data: { studentId: student, projectId: project } });
+  await prisma.worktimeEntries.create({ data: { studentId: student, projectId: project, startDate: '2026-12-01T08:00:00Z', endDate: '2026-12-01T09:00:00Z', description: 'x' } });
+  const returned = await api.put('/students/updateStudentProject').set(authAs(student, 'STUDENT'))
+    .send({ studentId: student, projectId: project, update: { projectReport: '<p>R</p>', projectStatus: 'RETURNED' } }).expect(200);
+  assert.strictEqual(returned.body.status, 400);
+  assert.match(returned.body.message, /Ulkoinen tehtävä/);
+  await prisma.worktimeEntries.deleteMany({ where: { projectId: project } });
+});
