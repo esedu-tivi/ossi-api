@@ -406,6 +406,14 @@ class StudentManagementAPI extends RESTDataSource {
         return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/test-access`, { params });
     }
 
+    async getExternalResults(projectId) {
+        return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/external-results`);
+    }
+
+    async createExternalKey(projectId) {
+        return this.post(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/projects/${projectId}/external-key`, { body: {} });
+    }
+
     async getGroupWorkTeams() {
         return this.get(process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/project-teams`);
     }

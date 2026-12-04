@@ -196,6 +196,10 @@ const testAccess = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.getTestAccess(args.projectId, args.studentId);
 }
 
+const externalResults = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getExternalResults(args.projectId);
+}
+
 const groupWorkTeams = async (_, __, context) => {
     return await context.dataSources.studentManagementAPI.getGroupWorkTeams();
 }
@@ -279,6 +283,7 @@ export const Query = {
     testUnlocks,
     projectTeams,
     groupWorkTeams,
+    externalResults,
     legacyThemeDays,
     legacyProjects,
 }

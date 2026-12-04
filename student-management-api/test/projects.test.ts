@@ -76,7 +76,9 @@ test('right project is returned when using id', async () => {
     .expect(200)
     .expect('Content-Type', /application\/json/);
 
-  assert(_.isEqual(expectedProjectData, response.body.project));
+  // The external task key (#85) is not given out.
+  assert(_.isEqual(_.omit(expectedProjectData, ['externalKeyHash', 'externalKeyHint', 'externalKeyCreatedAt']), response.body.project));
+  assert(!('externalKeyHash' in response.body.project));
 });
 
 test('adding projects works with references', async () => {

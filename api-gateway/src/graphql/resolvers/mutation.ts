@@ -128,6 +128,9 @@ const createWorktimeEntry = async (parent, args, context, info) => {
 const saveQuiz = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.saveQuiz(args)
 }
+const createExternalKey = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.createExternalKey(args.projectId)
+}
 const formProjectTeam = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.formProjectTeam(args.projectId, args.studentIds ?? undefined)
 }
@@ -297,6 +300,7 @@ export const Mutation = {
     unlockTest,
     removeTestUnlock,
     formProjectTeam,
+    createExternalKey,
     joinProjectTeam,
     leaveProjectTeam,
     moveTeamMember,

@@ -31,6 +31,12 @@ interface ProjectBody {
 
 const PROJECT_TYPES = ["NORMAL", "QUICK_TEST", "GROUP", "TEST", "EXTERNAL"] as const;
 
+/** A project without its external task key (#85): the key's hash and hint are not given out. */
+function withoutKey<T extends object>(project: T) {
+    const { externalKeyHash: _hash, externalKeyHint: _hint, externalKeyCreatedAt: _created, ...rest } = project as T & Record<string, unknown>;
+    return rest as Omit<T, "externalKeyHash" | "externalKeyHint" | "externalKeyCreatedAt">;
+}
+
 /** A group work's team size (#84) from a request: only the given fields, 1 ≤ min ≤ max ≤ 10. */
 function groupSize(body: { groupMin?: unknown, groupMax?: unknown }) {
     const out: { groupMin?: number, groupMax?: number } = {};
@@ -70,7 +76,7 @@ router.get("/", async (req, res, next) => {
         })
 
         const parsedProjects = projects.map(project => ({
-            ...project,
+            ...withoutKey(project),
             tags: project.tags.map(tag => ({ ...tag.qualificationProjectTags })),
             competenceRequirements: toCompetenceRequirements(project.competenceRequirements),
         }))
@@ -109,7 +115,7 @@ router.get("/:id", parseId, async (req: RequestWithId, res, next) => {
         })
 
         const parsedProject = {
-            ...project,
+            ...withoutKey(project),
             parts: project.parts.map(part => ({ ...part.qualificationUnitParts })),
             tags: project.tags.map(tag => ({ ...tag.qualificationProjectTags })),
             competenceRequirements: toCompetenceRequirements(project.competenceRequirements)
@@ -150,7 +156,7 @@ router.get("/:id/linked_qualification_unit_parts", parseId, async (req: RequestW
 
         const parsedUnitParts = unitParts.map(part => ({
             ...part,
-            projects: part.projects.map(project => ({ ...project.qualificationProjects }))
+            projects: part.projects.map(project => ({ ...withoutKey(project.qualificationProjects) }))
         }))
 
         res.json(parsedUnitParts);
@@ -255,7 +261,7 @@ router.post("/", async (req, res, next) => {
         })
 
         const parsedProject = {
-            ...createdProject,
+            ...withoutKey(createdProject),
             parts: createdProject.parts.map(part => ({ ...part.qualificationUnitParts })),
             tags: createdProject.tags.map(tag => ({ ...tag.qualificationProjectTags })),
             competenceRequirements: toCompetenceRequirements(createdProject.competenceRequirements)
@@ -412,7 +418,7 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
             })
 
             return {
-                ...updatedProject,
+                ...withoutKey(updatedProject),
                 parts: updatedProject.parts.map(part => ({ ...part.qualificationUnitParts })),
                 tags: updatedProject.tags.map(tag => ({ ...tag.qualificationProjectTags })),
                 competenceRequirements: toCompetenceRequirements(updatedProject.competenceRequirements)
