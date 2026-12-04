@@ -9,7 +9,7 @@ import express from "express";
 import { createHash } from "crypto";
 import { HttpError } from "../classes/HttpError.js";
 import { resolveUserScope } from "../utils/idToken.js";
-import { findOrCreateUser, signUserToken } from "../utils/loginUser.js";
+import { findOrCreateUser, logLogin, signUserToken } from "../utils/loginUser.js";
 import { sendLoginError } from "./auth-router.js";
 
 export const isDevLoginEnabled = () =>
@@ -43,6 +43,7 @@ router.post("/", async (req, res) => {
 
         console.warn(`[dev-login] Logged in ${email} without Microsoft authentication (development only).`);
 
+        await logLogin(userData, "dev");
         if (userData.archived) {
             throw new HttpError(403, "Tunnuksesi ei ole käytössä. Ota yhteyttä OSSIn pääkäyttäjään.")
         }

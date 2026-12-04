@@ -276,6 +276,53 @@ const newLocal = `#graphql
         teams: [GroupWorkTeam!]
     }
 
+    type ActivityUser {
+        id: ID!
+        firstName: String
+        lastName: String
+        scope: String
+    }
+
+    type ActivityTarget {
+        id: ID!
+        "Null when the project or theme has been removed."
+        name: String
+    }
+
+    "An entry of the activity log (#93)."
+    type ActivityEntry {
+        id: ID!
+        createdAt: DateTime!
+        "e.g. LOGIN, PROJECT_START, PROJECT_VIEW"
+        action: String!
+        "Who did it; null for the system."
+        user: ActivityUser
+        "The user it concerns, e.g. the student of the project."
+        subject: ActivityUser
+        project: ActivityTarget
+        part: ActivityTarget
+        "Extra information as a JSON string, e.g. a score or a status."
+        details: String
+    }
+
+    type ActivityLogResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        total: Int
+        page: Int
+        pageSize: Int
+        entries: [ActivityEntry!]
+    }
+
+    type LogViewResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        "False when the same view was logged within the last minute."
+        logged: Boolean
+    }
+
     "A result an external system sent for an external task (#85); error tells why one was refused."
     type ExternalResult {
         id: ID!
@@ -1597,6 +1644,8 @@ const newLocal = `#graphql
         projectTeams(projectId: ID!): ProjectTeamsResponse! @authenticated
         "An external task's results from other systems and its key's hint (#85)."
         externalResults(projectId: ID!): ExternalResultsResponse! @authenticatedAsTeacher
+        "The activity log, newest first (#93): an admin sees all of it, a teacher a student's log, a student their own. action: one or several separated by commas."
+        activityLog(studentId: ID, action: String, projectId: ID, partId: ID, from: DateTime, to: DateTime, page: Int, pageSize: Int): ActivityLogResponse! @authenticated
         "All group works' teams for teachers, the ones waiting for team mates first (#84)."
         groupWorkTeams: GroupWorkTeamsResponse! @authenticatedAsTeacher
         "Teacher: returned projects of the teacher's students (groups, projects taught, followed tags), oldest first."
@@ -1699,6 +1748,8 @@ const newLocal = `#graphql
         saveQuiz(projectId: ID!, passPercent: Int, questions: [QuizQuestionInput!]!): SaveQuizResponse! @authenticatedAsTeacher
         "Creates or replaces an external task's key (#85); the key is shown only in the answer."
         createExternalKey(projectId: ID!): ExternalKeyResponse! @authenticatedAsTeacher
+        "Logs a view the user opened: PROJECT_VIEW with projectId, THEME_VIEW with partId (#93). A teacher may give the student whose project it is."
+        logView(action: String!, projectId: ID, partId: ID, studentId: ID): LogViewResponse! @authenticated
         "A student forms a team of a group work; a teacher with studentIds, starting it at once (#84)."
         formProjectTeam(projectId: ID!, studentIds: [ID!]): ProjectTeamResponse! @authenticated
         joinProjectTeam(projectId: ID!, teamId: ID!): ProjectTeamResponse! @authenticatedAsStudent

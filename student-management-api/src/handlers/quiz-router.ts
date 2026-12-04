@@ -24,6 +24,7 @@ import { testAccess } from "../utils/test-access.js";
 import { teachersOfStudentProject } from "../utils/teacher-scope.js";
 import { publishNotification } from "../redis.js";
 import type { RequestWithId } from "../types.js";
+import { logActivity } from "prisma-orm/activity";
 
 const router = express.Router();
 
@@ -145,6 +146,14 @@ router.post("/:id/quiz/attempts", parseId, async (req: RequestWithId, res: Respo
             }
             return { created, acknowledged, awaitingReview: false };
         });
+
+        const about = { subjectUserId: requester.id, projectId: req.id };
+        const accepted = result.passed && !attempt.awaitingReview;
+        await logActivity([
+            { action: "QUIZ_ATTEMPT", userId: requester.id, ...about, details: { score: result.score, passed: result.passed } },
+            ...(attempt.awaitingReview ? [{ action: "PROJECT_RETURN" as const, userId: requester.id, ...about, details: { automatic: true } }] : []),
+            ...(accepted ? [{ action: "PROJECT_ACCEPT" as const, ...about, details: { automatic: true, acknowledged: attempt.acknowledged } }] : []),
+        ]);
 
         if (attempt.awaitingReview) {
             publishNotification({

@@ -43,3 +43,14 @@ test("the same email always maps to the same user id", () => {
     assert.notEqual(oid, devOidForEmail("toinen@esedulainen.fi"));
     assert.match(oid, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
 });
+
+test("the token does not carry whether the login was the first one (#93)", async () => {
+    const { signUserToken } = await import("../src/utils/loginUser.js");
+    const jwt = (await import("jsonwebtoken")).default;
+    await withEnv({ JWT_SECRET_KEY: "test" }, () => {
+        const token = signUserToken({ id: 1, oid: "x", email: "a@esedu.fi", isSetUp: true, type: "TEACHER", scope: "TEACHER", archived: false, teacherRole: "ADMIN", profile: null, firstLogin: true } as never);
+        const payload = jwt.decode(token) as Record<string, unknown>;
+        assert.equal(payload.id, 1);
+        assert.equal("firstLogin" in payload, false);
+    });
+});

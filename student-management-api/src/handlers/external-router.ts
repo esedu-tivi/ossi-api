@@ -18,6 +18,7 @@ import { acknowledgeProjectCompetences } from "../utils/project-competences.js";
 import { reviewNotification } from "../utils/project-status.js";
 import { publishNotification } from "../redis.js";
 import type { RequestWithId } from "../types.js";
+import { logActivity } from "prisma-orm/activity";
 
 export const hashKey = (key: string) => createHash("sha256").update(key).digest("hex");
 
@@ -66,14 +67,20 @@ results.post("/results", async (req: Request, res: Response, next) => {
             if (!current) await tx.assignedProjectsForStudent.create({ data: { studentId: student.id, projectId: project.id } });
             await tx.externalResult.create({ data: { projectId: project.id, studentEmail, studentId: student.id, passed, score, details, url } });
             if (!passed || current?.projectStatus === "ACCEPTED") {
-                return { accepted: current?.projectStatus === "ACCEPTED", newlyAccepted: false, acknowledged: 0 };
+                return { started: !current, accepted: current?.projectStatus === "ACCEPTED", newlyAccepted: false, acknowledged: 0 };
             }
             await tx.assignedProjectsForStudent.update({
                 where, data: { projectStatus: "ACCEPTED", returnedAt: new Date(), reviewedAt: new Date(), reviewedById: null },
             });
             const { acknowledged } = await acknowledgeProjectCompetences(tx, { studentId: student.id, projectId: project.id, acknowledgedById: null });
-            return { accepted: true, newlyAccepted: true, acknowledged };
+            return { started: !current, accepted: true, newlyAccepted: true, acknowledged };
         });
+        const about = { subjectUserId: student.id, projectId: project.id };
+        await logActivity([
+            ...(outcome.started ? [{ action: "PROJECT_START" as const, ...about, details: { automatic: true } }] : []),
+            { action: "EXTERNAL_RESULT", ...about, details: { passed, score } },
+            ...(outcome.newlyAccepted ? [{ action: "PROJECT_ACCEPT" as const, ...about, details: { automatic: true, acknowledged: outcome.acknowledged } }] : []),
+        ]);
         if (outcome.newlyAccepted) {
             publishNotification(reviewNotification(student.id, project.id, "ACCEPTED", null, outcome.acknowledged));
         }

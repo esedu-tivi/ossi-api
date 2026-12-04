@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import prisma, { enumUsersScope } from "prisma-orm";
 import { generateMagicLinkToken } from "../utils/magicLink.js";
 import { sendMagicLink } from "../utils/sendEmail.js";
+import { logActivity } from "prisma-orm/activity";
 
 const router = express.Router();
 
@@ -88,6 +89,7 @@ router.post("/verify", async (req: Request, res: Response) => {
         return res.status(400).json({ error: "JWT token missing" });
     }
 
+    await logActivity({ action: "LOGIN", userId: user.id, subjectUserId: user.id, details: { method: "magic-link" } });
     return res.json({ ok: true, jwt: jwtToken });
 })
 

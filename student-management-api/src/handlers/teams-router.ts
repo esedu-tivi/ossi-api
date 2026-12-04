@@ -19,6 +19,7 @@ import { getRequester } from "../utils/requester.js";
 import { publishNotification } from "../redis.js";
 import { joinStartedTeam, startTeam, teamInclude, teamOut } from "../utils/project-teams.js";
 import type { RequestWithId } from "../types.js";
+import { logActivity } from "prisma-orm/activity";
 
 const router = express.Router();
 
@@ -79,6 +80,13 @@ router.get("/:id/teams", parseId, async (req: RequestWithId, res: Response, next
     }
 });
 
+/** Logs joining a team, and the start of the project of the members whose team started now. */
+const logTeam = (projectId: number, userId: number | null | undefined, joined: number[], teamId: number, started: number[] | null, details: Record<string, unknown> = {}) =>
+    logActivity([
+        ...joined.map(subjectUserId => ({ action: "TEAM_JOIN" as const, userId, subjectUserId, projectId, details: { teamId, ...details } })),
+        ...(started ?? []).map(subjectUserId => ({ action: "PROJECT_START" as const, userId, subjectUserId, projectId, details: { teamId } })),
+    ]);
+
 router.post("/:id/teams", parseId, async (req: RequestWithId, res: Response, next) => {
     try {
         const project = await groupProject(req.id);
@@ -94,6 +102,7 @@ router.post("/:id/teams", parseId, async (req: RequestWithId, res: Response, nex
             });
             const out = teamOut(await findTeam(req.id, team.id));
             if (started) notifyStarted(project, started, names(out));
+            await logTeam(req.id, requester.id, [requester.id], team.id, started, { created: true });
             return res.json({ status: 200, success: true, team: out });
         }
 
@@ -115,6 +124,7 @@ router.post("/:id/teams", parseId, async (req: RequestWithId, res: Response, nex
         });
         const out = teamOut(await findTeam(req.id, created.id));
         notifyStarted(project, studentIds, names(out));
+        await logTeam(req.id, requester?.id, studentIds, created.id, studentIds, { created: true });
         res.json({ status: 200, success: true, team: out });
     } catch (error) {
         next(error);
@@ -141,6 +151,7 @@ router.post("/:id/teams/:teamId/join", parseId, async (req: RequestWithId, res: 
             return team.members.length + 1 >= project.groupMin ? await startTeam(tx, team.id) : null;
         });
         const out = teamOut(await findTeam(req.id, team.id));
+        await logTeam(req.id, studentId, [studentId], team.id, started ?? (team.status === "STARTED" ? [studentId] : null));
         if (started) notifyStarted(project, started, names(out));
         else if (team.status === "STARTED") {
             publishNotification({
@@ -165,6 +176,7 @@ router.post("/:id/teams/:teamId/leave", parseId, async (req: RequestWithId, res:
             await tx.projectTeamMember.delete({ where: { teamId_studentId: { teamId: team.id, studentId } } });
             if (team.members.length === 1) await tx.projectTeam.delete({ where: { id: team.id } });
         });
+        await logActivity({ action: "TEAM_LEAVE", userId: studentId, subjectUserId: studentId, projectId: req.id, details: { teamId: team.id } });
         res.json({ status: 200, success: true });
     } catch (error) {
         next(error);
@@ -183,10 +195,12 @@ router.post("/:id/teams/:teamId/members", parseId, async (req: RequestWithId, re
         if (team.members.some(m => m.studentId === studentId)) throw new HttpError(400, "Opiskelija on jo tässä ryhmässä.");
         if (team.members.length >= project.groupMax) throw new HttpError(400, "Ryhmä on täynnä.");
 
+        let movedFrom: number | null = null;
         const started = await prisma.$transaction(async tx => {
             // Moved from another team: an emptied waiting team is removed.
             const previous = await tx.projectTeamMember.findUnique({ where: { projectId_studentId: { projectId: req.id, studentId } }, include: { team: { include: { members: true } } } });
             if (previous) {
+                movedFrom = previous.teamId;
                 await tx.projectTeamMember.delete({ where: { teamId_studentId: { teamId: previous.teamId, studentId } } });
                 if (previous.team.members.length === 1) await tx.projectTeam.delete({ where: { id: previous.teamId } });
             }
@@ -199,6 +213,7 @@ router.post("/:id/teams/:teamId/members", parseId, async (req: RequestWithId, re
         });
         const out = teamOut(await findTeam(req.id, team.id));
         if (started) notifyStarted(project, started, names(out));
+        await logTeam(req.id, getRequester(req)?.id, [studentId], team.id, started ?? (team.status === "STARTED" ? [studentId] : null), movedFrom ? { movedFrom } : {});
         res.json({ status: 200, success: true, team: out });
     } catch (error) {
         next(error);
@@ -217,6 +232,7 @@ router.delete("/:id/teams/:teamId/members/:studentId", parseId, async (req: Requ
             await tx.projectTeamMember.delete({ where: { teamId_studentId: { teamId: team.id, studentId } } });
             if (team.members.length === 1) await tx.projectTeam.delete({ where: { id: team.id } });
         });
+        await logActivity({ action: "TEAM_LEAVE", userId: getRequester(req)?.id, subjectUserId: studentId, projectId: req.id, details: { teamId: team.id } });
         res.json({ status: 200, success: true });
     } catch (error) {
         next(error);

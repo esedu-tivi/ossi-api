@@ -11,6 +11,7 @@ import { type RequestWithId } from "../types.js";
 import { HttpError } from "../classes/HttpError.js";
 import { checkIds, NeededType } from "../utils/checkIds.js";
 import { projectCompetenceRequirementsInclude, toCompetenceRequirements } from "../utils/competenceRequirements.js";
+import { logActivity } from "prisma-orm/activity";
 
 const router = express();
 
@@ -482,6 +483,14 @@ router.patch("/:id/change_status", parseId, async (req: RequestWithId, res: Resp
         for (const memberId of members) {
             publishNotification(reviewNotification(memberId, project.projectId, status, project.teacherComment, acknowledged))
         }
+        await logActivity(members.map(subjectUserId => ({
+            action: status === "ACCEPTED" ? "PROJECT_ACCEPT" as const : "PROJECT_REJECT" as const,
+            userId: requester?.id, subjectUserId, projectId: req.id,
+            details: {
+                ...(members.length > 1 ? { team: true } : {}),
+                ...(status === "ACCEPTED" && subjectUserId === Number(studentId) ? { acknowledged } : {}),
+            },
+        })))
 
         return res.json({
             status: 200,

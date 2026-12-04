@@ -1,6 +1,6 @@
 import express from "express";
 import { HttpError } from "../classes/HttpError.js";
-import { findOrCreateUser, signUserToken } from "../utils/loginUser.js";
+import { findOrCreateUser, logFailedLogin, logLogin, signUserToken } from "../utils/loginUser.js";
 import {
     createMicrosoftKeyResolver,
     getIdTokenEmail,
@@ -26,12 +26,14 @@ router.post("/", async (req, res) => {
             }, getKeyResolver());
         } catch (e) {
             console.log(e);
+            await logFailedLogin("microsoft", "ID-tunnisteen tarkistus epäonnistui")
             throw new HttpError(401, "Error while verifying ID token, logged.")
         }
 
         const email = getIdTokenEmail(idToken);
         const userScope = email ? resolveUserScope(email) : null;
         if (!email || !userScope) {
+            await logFailedLogin("microsoft", "Tunnuksella ei ole pääsyä OSSIin", email)
             throw new HttpError(403, "Account is not allowed to use OSSI.")
         }
 
@@ -48,6 +50,7 @@ router.post("/", async (req, res) => {
             throw new HttpError(400)
         }
 
+        await logLogin(userData, "microsoft")
         if (userData.archived) {
             throw new HttpError(403, "Tunnuksesi ei ole käytössä. Ota yhteyttä OSSIn pääkäyttäjään.")
         }

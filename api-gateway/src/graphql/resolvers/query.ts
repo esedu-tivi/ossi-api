@@ -200,6 +200,10 @@ const externalResults = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.getExternalResults(args.projectId);
 }
 
+const activityLog = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getActivityLog(args);
+}
+
 const groupWorkTeams = async (_, __, context) => {
     return await context.dataSources.studentManagementAPI.getGroupWorkTeams();
 }
@@ -284,6 +288,7 @@ export const Query = {
     projectTeams,
     groupWorkTeams,
     externalResults,
+    activityLog,
     legacyThemeDays,
     legacyProjects,
 }
