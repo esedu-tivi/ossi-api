@@ -196,6 +196,10 @@ const testAccess = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.getTestAccess(args.projectId, args.studentId);
 }
 
+const groupWorkTeams = async (_, __, context) => {
+    return await context.dataSources.studentManagementAPI.getGroupWorkTeams();
+}
+
 const projectTeams = async (_, args, context) => {
     return await context.dataSources.studentManagementAPI.getProjectTeams(args.projectId);
 }
@@ -274,6 +278,7 @@ export const Query = {
     testAccess,
     testUnlocks,
     projectTeams,
+    groupWorkTeams,
     legacyThemeDays,
     legacyProjects,
 }

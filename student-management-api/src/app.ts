@@ -1,5 +1,5 @@
 import { QuizRouter } from "./handlers/quiz-router.js";
-import { TeamsRouter } from "./handlers/teams-router.js";
+import { TeamsOverviewRouter, TeamsRouter } from "./handlers/teams-router.js";
 import express, { json } from 'express';
 import { StudentRouter } from './handlers/student-router.js';
 import { QualificationRouter } from './handlers/qualification-router.js';
@@ -40,6 +40,7 @@ app.use("/teachers", TeacherRouter);
 app.use("/qualification/projects/tags", ProjectTagsRouter)
 app.use("/qualification/projects", QuizRouter);
 app.use("/qualification/projects", TeamsRouter);
+app.use("/project-teams", TeamsOverviewRouter);
 app.use("/qualification/projects", ProjectsRouter);
 app.use("/qualification/parts", PartsRouter);
 app.use("/qualification/units/local", LocalUnitsRouter);
