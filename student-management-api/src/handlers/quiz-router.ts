@@ -12,6 +12,7 @@ import { HttpError } from "../classes/HttpError.js";
 import { parseId } from "../utils/middleware.js";
 import { assertCanActForStudent, getRequester, isStudent } from "../utils/requester.js";
 import { checkQuiz, validateQuestions, type QuizAnswer } from "../utils/quiz.js";
+import { acknowledgeProjectCompetences } from "../utils/project-competences.js";
 import type { RequestWithId } from "../types.js";
 
 const router = express.Router();
@@ -108,17 +109,19 @@ router.post("/:id/quiz/attempts", parseId, async (req: RequestWithId, res: Respo
                     passed: result.passed, answers: result.answers as never,
                 },
             });
-            // A pass accepts the project without a teacher's review.
+            // A pass accepts the project without a teacher's review, and acknowledges its osaamiset (#62).
+            let acknowledged = 0;
             if (result.passed) {
                 await tx.assignedProjectsForStudent.update({
                     where,
                     data: { projectStatus: "ACCEPTED", returnedAt: new Date(), reviewedAt: new Date(), reviewedById: null },
                 });
+                acknowledged = (await acknowledgeProjectCompetences(tx, { studentId: requester.id, projectId: req.id, acknowledgedById: null })).acknowledged;
             }
-            return created;
+            return { created, acknowledged };
         });
 
-        res.json({ status: 200, success: true, passPercent: project.passPercent, attempt: attemptOut(attempt) });
+        res.json({ status: 200, success: true, passPercent: project.passPercent, attempt: attemptOut(attempt.created), acknowledged: attempt.acknowledged });
     } catch (error) {
         next(error);
     }

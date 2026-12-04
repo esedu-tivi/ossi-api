@@ -77,17 +77,19 @@ export function statusChange(
     throw new HttpError(400, "Tuntematon projektin tila.");
 }
 
-const reviewMessage = (status: ProjectStatus) =>
-    status === "ACCEPTED" ? "Projektin palautus on hyväksytty" : "Projekti on palautettu korjattavaksi";
+const reviewMessage = (status: ProjectStatus, acknowledged = 0) =>
+    status !== "ACCEPTED" ? "Projekti on palautettu korjattavaksi"
+        : acknowledged > 0 ? `Projektin palautus on hyväksytty. Kuitattu ${acknowledged} ${acknowledged === 1 ? "osaaminen" : "osaamista"}.`
+            : "Projektin palautus on hyväksytty";
 
-/** The notification the student gets of a review. */
-export const reviewNotification = (studentId: number, projectId: number, status: ProjectStatus, teacherComment: string | null) => ({
+/** The notification the student gets of a review, with the osaamiset acknowledged with it (#62). */
+export const reviewNotification = (studentId: number, projectId: number, status: ProjectStatus, teacherComment: string | null, acknowledged = 0) => ({
     recipients: [studentId],
     notification: {
         type: "ProjectStatusChange",
         projectId,
         status,
-        message: reviewMessage(status),
+        message: reviewMessage(status, acknowledged),
         teacherComment,
     },
 });

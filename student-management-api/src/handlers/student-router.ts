@@ -1,3 +1,4 @@
+import { acknowledgeProjectCompetences } from "../utils/project-competences.js";
 import express, { type Request } from "express";
 import jwt, { type JwtPayload } from "jsonwebtoken";
 import { parseId } from "../utils/middleware.js";
@@ -711,9 +712,19 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
             })
         }
 
-        const updated = await prisma.assignedProjectsForStudent.update({
-            where,
-            data: { ...updateFields, ...statusFields },
+        // A teacher's acceptance acknowledges the project's osaamiset with it (#62).
+        const { updated, acknowledged } = await prisma.$transaction(async tx => {
+            const updated = await tx.assignedProjectsForStudent.update({
+                where,
+                data: { ...updateFields, ...statusFields },
+            })
+            const acknowledged = changesStatus && nextStatus === "ACCEPTED"
+                ? (await acknowledgeProjectCompetences(tx, {
+                    studentId: parsedStudentId, projectId: parsedProjectId,
+                    acknowledgedById: requester?.type === "TEACHER" ? requester.id : null,
+                })).acknowledged
+                : 0
+            return { updated, acknowledged }
         })
 
         if (changesStatus && nextStatus === "RETURNED") {
@@ -737,7 +748,7 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
                 }
             });
         } else if (changesStatus && (nextStatus === "ACCEPTED" || nextStatus === "REJECTED")) {
-            publishNotification(reviewNotification(parsedStudentId, parsedProjectId, nextStatus, updated.teacherComment))
+            publishNotification(reviewNotification(parsedStudentId, parsedProjectId, nextStatus, updated.teacherComment, acknowledged))
         }
 
         res.json({
