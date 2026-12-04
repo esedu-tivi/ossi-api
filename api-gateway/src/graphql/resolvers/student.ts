@@ -1,7 +1,10 @@
 import { type Resolver } from "../resolver.js"
 
 const studyingQualification: Resolver<{ id: number }, null> = async (parent, _, context) => {
-    return await context.dataSources.studentManagementAPI.getStudentStudyingQualification(parent.id);
+    const qualification = await context.dataSources.studentManagementAPI.getStudentStudyingQualification(parent.id);
+    // A new student has not chosen a qualification yet: the API answers with an empty body,
+    // which must be null here (else the whole list of students fails).
+    return qualification?.id != null ? qualification : null;
 }
 
 const studyingQualificationTitle: Resolver<{ id: number }, null> = async (parent, _, context) => {
