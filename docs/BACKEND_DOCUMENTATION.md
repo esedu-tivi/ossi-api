@@ -134,6 +134,16 @@ logged as `INTERNSHIP_VIEW`. A new comment (not a changed one) sends the student
 workday, not the comment itself. Texts are stored as HTML and sanitized by the user interface
 when shown.
 
+The job supervisor reviews the workdays (`review_status`, `reviewed_at`, `reviewed_by_id`;
+empty = not reviewed yet). `reviewWorkday` approves or rejects one workday, or undoes the
+decision with `status: null`; a rejection needs a reason, which is saved as a comment and
+notified to the student like one. `approveWorkdays(entryIds)` approves the student's
+workdays as written: those of `entryIds` (what the supervisor's page showed) still
+unreviewed, so a workday written after the page was loaded, or a rejected one, is not
+approved. An approved workday cannot be changed or removed by the student or the teacher;
+changing a rejected one makes it unreviewed again. Reviews are logged as
+`INTERNSHIP_WORKDAY_REVIEW`, and `supervisorInternships` gives `unreviewedCount`.
+
 `worktimeReminders(studentId)` reminds of workdays not written as it does of open
 projects without worktime, with the same setting (`worktimeReminderDays`, set by the
 teacher; 0 or null = no reminders). `internships` lists the internships going on today

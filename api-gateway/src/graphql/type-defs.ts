@@ -463,6 +463,17 @@ const newLocal = `#graphql
         internship: WorktimeInternship
         "The job supervisor's comments on a workday, oldest first. Given by worktimeEntries."
         comments: [DiaryComment!]
+        "The job supervisor's decision on a workday of an internship; empty = not reviewed yet."
+        reviewStatus: WorkdayReviewStatus
+        reviewedAt: DateTime
+        "Empty when not reviewed or the reviewer has been removed."
+        reviewedBy: DiaryCommentAuthor
+    }
+
+    "An approved workday cannot be changed; changing a rejected one makes it unreviewed again."
+    enum WorkdayReviewStatus {
+        APPROVED
+        REJECTED
     }
 
     type WorktimeInternship {
@@ -518,7 +529,26 @@ const newLocal = `#graphql
         "The diary text, HTML."
         description: String
         durationMinutes: Int!
+        "Empty = not reviewed yet."
+        reviewStatus: WorkdayReviewStatus
+        reviewedAt: DateTime
+        reviewedBy: DiaryCommentAuthor
         comments: [DiaryComment!]!
+    }
+
+    type SupervisorWorkdayResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        entry: SupervisorWorkday
+    }
+
+    type ApproveWorkdaysResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        "How many workdays were approved."
+        approved: Int
     }
 
     "An internship of a student the job supervisor supervises."
@@ -533,6 +563,8 @@ const newLocal = `#graphql
         qualificationUnit: SupervisorQualificationUnit
         totalMinutes: Int!
         workdayCount: Int!
+        "Workdays the job supervisor has not approved or rejected yet."
+        unreviewedCount: Int!
         lastEntryAt: DateTime
         "Newest first. Given by supervisorInternship."
         entries: [SupervisorWorkday!]
@@ -1949,6 +1981,10 @@ const newLocal = `#graphql
         updateDiaryComment(id: ID!, content: String!): DiaryCommentResponse! @authenticatedAsJobSupervisor
         "A job supervisor removes their own comment."
         deleteDiaryComment(id: ID!): DiaryCommentResponse! @authenticatedAsJobSupervisor
+        "A job supervisor approves or rejects a workday, or undoes the decision with null. A rejection needs a comment (HTML), which the student is notified of."
+        reviewWorkday(internshipId: ID!, entryId: ID!, status: WorkdayReviewStatus, comment: String): SupervisorWorkdayResponse! @authenticatedAsJobSupervisor
+        "A job supervisor approves the workdays as the student wrote them: those of entryIds still unreviewed."
+        approveWorkdays(internshipId: ID!, entryIds: [ID!]!): ApproveWorkdaysResponse! @authenticatedAsJobSupervisor
         markNotificationAsRead(id: ID!): MarkNotificationAsReadResponse! @authenticated
 
         createConversation(participantIds: [ID!]!): Conversation! @authenticated

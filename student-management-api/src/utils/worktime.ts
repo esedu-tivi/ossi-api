@@ -119,7 +119,10 @@ export async function checkWorktimeEntry(studentId: number, projectId: number | 
  * An entry of a returned or accepted project stays as it is: it is part of what the teacher
  * reviews. General study time can always be changed.
  */
-export async function assertWorktimeEntryEditable(entry: { studentId: number, projectId: number | null }) {
+export async function assertWorktimeEntryEditable(entry: { studentId: number, projectId: number | null, reviewStatus?: string | null }) {
+    if (entry.reviewStatus === "APPROVED") {
+        throw new HttpError(400, "Työpaikkaohjaajan hyväksymää työpäivää ei voi muuttaa.");
+    }
     if (entry.projectId == null) return;
     const project = await prisma.assignedProjectsForStudent.findUnique({
         where: { studentId_projectId: { studentId: entry.studentId, projectId: entry.projectId } },

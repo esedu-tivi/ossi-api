@@ -1,11 +1,18 @@
 // What a logged-in job supervisor (harjoittelujakso) sees: their students' internships,
-// the workdays of the diary (työpäiväkirja) and the worktime, and their own comments.
-// Every route checks the session, and an internship only of the supervisor's own.
+// the workdays of the diary (työpäiväkirja) and the worktime, and their own comments. The
+// supervisor approves or rejects the workdays one by one, or approves all of them as the
+// student wrote them. Every route checks the session, and an internship only of the
+// supervisor's own.
 //
 //   GET    /supervisor-access/session
 //   GET    /supervisor-access/internships                                 own internships with worktime totals
 //   GET    /supervisor-access/internships/:id                             one with its workdays and comments
 //   POST   /supervisor-access/internships/:id/entries/:entryId/comments   { content }
+//   PUT    /supervisor-access/internships/:id/entries/:entryId/review     { status, comment? }
+//                                                                         APPROVED, REJECTED (a comment
+//                                                                         required) or null to undo
+//   POST   /supervisor-access/internships/:id/approve-all                 { entryIds } the unreviewed
+//                                                                         workdays the supervisor saw
 //   PUT    /supervisor-access/comments/:commentId                         { content } own comment
 //   DELETE /supervisor-access/comments/:commentId                         own comment
 
@@ -15,7 +22,10 @@ import { logActivity } from "prisma-orm/activity";
 import { HttpError } from "../classes/HttpError.js";
 import { requireJobSupervisorSession } from "../utils/job-supervisor-access.js";
 import { durationMinutes } from "../utils/worktime.js";
-import { checkCommentContent, diaryCommentInclude, diaryCommentNotification, supervisorInternshipsWhere, toDiaryComment } from "../utils/internship-diary.js";
+import {
+    MAX_APPROVE_ALL, checkCommentContent, diaryCommentInclude, diaryCommentNotification, parseReviewStatus,
+    reviewedBySelect, supervisorInternshipsWhere, toDiaryComment, toWorkdayReview,
+} from "../utils/internship-diary.js";
 import { publishNotification } from "../redis.js";
 
 const router = express.Router();
@@ -44,7 +54,7 @@ type InternshipRow = {
     qualificationUnit: { id: number, name: string } | null,
 };
 
-const toInternship = (internship: InternshipRow, entries: { startDate: Date, endDate: Date }[]) => ({
+const toInternship = (internship: InternshipRow, entries: { startDate: Date, endDate: Date, reviewStatus: string | null }[]) => ({
     id: internship.id,
     startDate: internship.startDate,
     endDate: internship.endDate,
@@ -55,6 +65,7 @@ const toInternship = (internship: InternshipRow, entries: { startDate: Date, end
     qualificationUnit: internship.qualificationUnit,
     totalMinutes: entries.reduce((sum, entry) => sum + durationMinutes(entry), 0),
     workdayCount: entries.length,
+    unreviewedCount: entries.filter(entry => entry.reviewStatus == null).length,
     lastEntryAt: entries.reduce<Date | null>((last, entry) => !last || entry.startDate > last ? entry.startDate : last, null),
 });
 
@@ -67,6 +78,23 @@ async function findOwnInternship(userId: number, internshipId: number) {
     if (!internship) throw new HttpError(404, "Harjoittelujaksoa ei löytynyt.");
     return internship;
 }
+
+type WorkdayRow = {
+    id: number, startDate: Date, endDate: Date, description: string | null,
+    reviewStatus: "APPROVED" | "REJECTED" | null, reviewedAt: Date | null,
+    reviewedBy: { id: number, firstName: string, lastName: string } | null,
+    diaryComments: Parameters<typeof toDiaryComment>[0][],
+};
+
+const toWorkday = ({ diaryComments, ...entry }: WorkdayRow) => ({
+    id: entry.id,
+    startDate: entry.startDate,
+    endDate: entry.endDate,
+    description: entry.description,
+    durationMinutes: durationMinutes(entry),
+    ...toWorkdayReview(entry),
+    comments: diaryComments.map(toDiaryComment),
+});
 
 /** The supervisor's own comment on a workday of an internship they still see. */
 async function findOwnComment(userId: number, commentId: number) {
@@ -105,7 +133,7 @@ router.get("/internships", async (req, res, next) => {
         const session = await requireJobSupervisorSession(req);
         const internships = await prisma.internship.findMany({
             where: supervisorInternshipsWhere(session.userId),
-            include: { ...internshipInclude, worktimeEntries: { select: { startDate: true, endDate: true } } },
+            include: { ...internshipInclude, worktimeEntries: { select: { startDate: true, endDate: true, reviewStatus: true } } },
             orderBy: [{ startDate: "desc" }, { id: "desc" }],
         });
         res.json({
@@ -124,7 +152,7 @@ router.get("/internships/:id", async (req, res, next) => {
         const internship = await findOwnInternship(session.userId, parseParam(req.params.id, "harjoittelujakso"));
         const entries = await prisma.worktimeEntries.findMany({
             where: { internshipId: internship.id },
-            include: { diaryComments: diaryCommentInclude },
+            include: { diaryComments: diaryCommentInclude, reviewedBy: reviewedBySelect },
             orderBy: { startDate: "desc" },
         });
 
@@ -152,14 +180,7 @@ router.get("/internships/:id", async (req, res, next) => {
             success: true,
             internship: {
                 ...toInternship(internship, entries),
-                entries: entries.map(({ diaryComments, ...entry }) => ({
-                    id: entry.id,
-                    startDate: entry.startDate,
-                    endDate: entry.endDate,
-                    description: entry.description,
-                    durationMinutes: durationMinutes(entry),
-                    comments: diaryComments.map(toDiaryComment),
-                })),
+                entries: entries.map(toWorkday),
             },
         });
     } catch (error) {
@@ -190,6 +211,87 @@ router.post("/internships/:id/entries/:entryId/comments", async (req, res, next)
             workplaceName: internship.workplace?.name ?? null,
         }));
         res.json({ status: 200, success: true, comment: toDiaryComment(comment) });
+    } catch (error) {
+        next(error);
+    }
+});
+
+router.put("/internships/:id/entries/:entryId/review", async (req, res, next) => {
+    try {
+        const session = await requireJobSupervisorSession(req);
+        const internship = await findOwnInternship(session.userId, parseParam(req.params.id, "harjoittelujakso"));
+        const entryId = parseParam(req.params.entryId, "työpäivä");
+        const status = parseReviewStatus(req.body?.status);
+        // A rejection needs a reason; with an approval a comment is optional.
+        const hasComment = typeof req.body?.comment === "string" && req.body.comment.trim() !== "";
+        if (status === "REJECTED" && !hasComment) throw new HttpError(400, "Kerro, miksi työpäivä hylätään.");
+        const content = hasComment && status !== null ? checkCommentContent(req.body.comment) : null;
+
+        const entry = await prisma.worktimeEntries.findFirst({ where: { id: entryId, internshipId: internship.id }, select: { id: true, studentId: true, startDate: true } });
+        if (!entry) throw new HttpError(404, "Työpäivää ei löytynyt.");
+
+        const updated = await prisma.$transaction(async transaction => {
+            if (content) {
+                await transaction.internshipDiaryComment.create({ data: { entryId: entry.id, authorId: session.userId, content } });
+            }
+            return transaction.worktimeEntries.update({
+                where: { id: entry.id },
+                data: status === null
+                    ? { reviewStatus: null, reviewedAt: null, reviewedById: null }
+                    : { reviewStatus: status, reviewedAt: new Date(), reviewedById: session.userId },
+                include: { diaryComments: diaryCommentInclude, reviewedBy: reviewedBySelect },
+            });
+        });
+
+        await logActivity({
+            action: "INTERNSHIP_WORKDAY_REVIEW",
+            userId: session.userId,
+            subjectUserId: entry.studentId,
+            details: { internshipId: internship.id, entryIds: [entry.id], status },
+        });
+        if (content) {
+            publishNotification(diaryCommentNotification({
+                studentId: entry.studentId,
+                internshipId: internship.id,
+                entryId: entry.id,
+                entryDate: entry.startDate,
+                supervisor: session.user,
+                workplaceName: internship.workplace?.name ?? null,
+                rejected: status === "REJECTED",
+            }));
+        }
+        res.json({ status: 200, success: true, entry: toWorkday(updated) });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// Approves the student's workdays as written: those the supervisor saw (entryIds) that
+// are still unreviewed. A workday written or changed after the page was loaded is not in
+// entryIds, and a rejected one stays rejected.
+router.post("/internships/:id/approve-all", async (req, res, next) => {
+    try {
+        const session = await requireJobSupervisorSession(req);
+        const internship = await findOwnInternship(session.userId, parseParam(req.params.id, "harjoittelujakso"));
+        const given: unknown = req.body?.entryIds;
+        if (!Array.isArray(given) || given.length === 0 || given.length > MAX_APPROVE_ALL) {
+            throw new HttpError(400, "Valitse hyväksyttävät työpäivät.");
+        }
+        const entryIds = [...new Set(given.map(id => parseParam(String(id), "työpäivä")))];
+
+        const { count } = await prisma.worktimeEntries.updateMany({
+            where: { id: { in: entryIds }, internshipId: internship.id, reviewStatus: null },
+            data: { reviewStatus: "APPROVED", reviewedAt: new Date(), reviewedById: session.userId },
+        });
+        if (count > 0) {
+            await logActivity({
+                action: "INTERNSHIP_WORKDAY_REVIEW",
+                userId: session.userId,
+                subjectUserId: internship.studentUserId,
+                details: { internshipId: internship.id, entryIds, status: "APPROVED", approved: count },
+            });
+        }
+        res.json({ status: 200, success: true, approved: count });
     } catch (error) {
         next(error);
     }
