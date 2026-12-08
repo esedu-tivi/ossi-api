@@ -51,3 +51,14 @@ test("job supervisor code request needs an email", async () => {
 test("revoke needs a job supervisor id", async () => {
     await api.post("/auth/magic-link/revoke").send({ jobSupervisorId: "x" }).expect(400);
 });
+
+test("an error in an async route answers 500 instead of stopping the service", async () => {
+    const { default: express } = await import("express");
+    const { asyncRoute } = await import("../src/utils/asyncRoute.js");
+    const app = express();
+    app.get("/fails", asyncRoute(async () => { throw new Error("SMTP down"); }));
+    app.use(((_error, _req, res, _next) => res.status(500).json({ error: "handled" })) as express.ErrorRequestHandler);
+
+    const response = await supertest(app).get("/fails").expect(500);
+    assert.equal(response.body.error, "handled");
+});

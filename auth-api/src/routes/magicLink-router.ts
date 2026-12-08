@@ -17,10 +17,12 @@ import {
 import { generateMagicLinkToken } from "../utils/magicLink.js";
 import { sendLoginCode, sendMagicLink } from "../utils/sendEmail.js";
 import { logActivity } from "prisma-orm/activity";
+import { asyncRoute } from "../utils/asyncRoute.js";
 
 const router = express.Router();
 
 const NO_ACCESS = "Työpaikkaohjaajalla ei ole käynnissä olevaa harjoittelujaksoa.";
+const SEND_FAILED = "Sähköpostin lähettäminen epäonnistui. Yritä hetken päästä uudelleen.";
 
 const readEmail = (value: unknown) => typeof value === "string" ? value.trim().toLowerCase() : "";
 const readTeacherId = (value: unknown) => Number.isInteger(Number(value)) && Number(value) > 0 ? Number(value) : null;
@@ -47,7 +49,7 @@ async function login(user: User, method: SessionMethod) {
 }
 
 // A teacher sends the link (the gateway allows only teachers).
-router.post("/request", async (req: Request, res: Response) => {
+router.post("/request", asyncRoute(async (req: Request, res: Response) => {
     const email = readEmail(req.body.email);
     if (!email) {
         return res.status(400).json({ error: "Email required" });
@@ -74,13 +76,20 @@ router.post("/request", async (req: Request, res: Response) => {
     });
 
     const loginUrl = `${process.env.APP_URL}/auth/magic-link/verify?id=${record.id}&token=${token}`;
-    await sendMagicLink(email, loginUrl);
+    try {
+        await sendMagicLink(email, loginUrl);
+    } catch (error) {
+        console.error("[magic-link] Sending the login link failed:", error);
+        // The link was not sent: it must not work either.
+        await prisma.magicLinkToken.deleteMany({ where: { email } });
+        return res.json({ ok: false, message: SEND_FAILED });
+    }
 
     await logActivity({ action: "JOB_SUPERVISOR_LINK_SENT", userId: readTeacherId(req.body.teacherId), subjectUserId: jobSupervisor.id });
     return res.json({ ok: true });
-})
+}))
 
-router.post("/verify", async (req: Request, res: Response) => {
+router.post("/verify", asyncRoute(async (req: Request, res: Response) => {
     const { id, token } = req.body
     if (typeof id !== "string" || typeof token !== "string" || !id || !token) {
         return res.status(400).json({ error: "Invalid link" });
@@ -114,11 +123,11 @@ router.post("/verify", async (req: Request, res: Response) => {
         return res.status(403).json({ error: NO_ACCESS });
     }
     return res.json({ ok: true, ...session });
-})
+}))
 
 // A supervisor asks for a code. The answer is the same whether or not the email is a job
 // supervisor's with access, so that the endpoint does not tell which emails exist.
-router.post("/code/request", async (req: Request, res: Response) => {
+router.post("/code/request", asyncRoute(async (req: Request, res: Response) => {
     const email = readEmail(req.body.email);
     if (!email) {
         return res.status(400).json({ error: "Email required" });
@@ -127,12 +136,21 @@ router.post("/code/request", async (req: Request, res: Response) => {
     const jobSupervisor = await findJobSupervisorByEmail(email);
     if (jobSupervisor && await jobSupervisorAccessUntil(jobSupervisor.id)) {
         const code = await createJobSupervisorLoginCode(email);
-        if (code) await sendLoginCode(email, code);
+        if (code) {
+            try {
+                await sendLoginCode(email, code);
+            } catch (error) {
+                console.error("[magic-link] Sending the login code failed:", error);
+                // The code was not sent: remove it, so that a new one can be asked at once.
+                // The answer stays the same, so as not to tell that the email is known.
+                await prisma.jobSupervisorLoginCode.deleteMany({ where: { email } });
+            }
+        }
     }
     return res.json({ ok: true });
-})
+}))
 
-router.post("/code/verify", async (req: Request, res: Response) => {
+router.post("/code/verify", asyncRoute(async (req: Request, res: Response) => {
     const email = readEmail(req.body.email);
     const code = typeof req.body.code === "string" ? req.body.code.replace(/\s/g, "") : "";
     if (!email || !/^\d{6}$/.test(code)) {
@@ -149,10 +167,10 @@ router.post("/code/verify", async (req: Request, res: Response) => {
         return res.status(403).json({ error: NO_ACCESS });
     }
     return res.json({ ok: true, ...session });
-})
+}))
 
 // A teacher ends the supervisor's sessions (the gateway allows only teachers).
-router.post("/revoke", async (req: Request, res: Response) => {
+router.post("/revoke", asyncRoute(async (req: Request, res: Response) => {
     const jobSupervisorId = Number(req.body.jobSupervisorId);
     if (!Number.isInteger(jobSupervisorId) || jobSupervisorId <= 0) {
         return res.status(400).json({ error: "Invalid job supervisor" });
@@ -161,6 +179,6 @@ router.post("/revoke", async (req: Request, res: Response) => {
     const revoked = await revokeJobSupervisorAccess(jobSupervisorId);
     await logActivity({ action: "JOB_SUPERVISOR_ACCESS_REVOKE", userId: readTeacherId(req.body.teacherId), subjectUserId: jobSupervisorId, details: { sessions: revoked } });
     return res.json({ ok: true, revokedSessions: revoked });
-})
+}))
 
 export const MagicLinkRouter = router;
