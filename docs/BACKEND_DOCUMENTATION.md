@@ -129,7 +129,9 @@ The job supervisor reaches them through `/supervisor-access` (gateway:
 `supervisorInternships`, `supervisorInternship`, `createDiaryComment`,
 `updateDiaryComment`, `deleteDiaryComment`): only their own internships that are going on
 or ended at most 14 days ago, and only their own comments. Opening an internship is
-logged as `INTERNSHIP_VIEW`. Texts are stored as HTML and sanitized by the user interface
+logged as `INTERNSHIP_VIEW`. A new comment (not a changed one) sends the student a
+`DiaryCommentNotification` through the notification server: who commented and on which
+workday, not the comment itself. Texts are stored as HTML and sanitized by the user interface
 when shown.
 
 ### 4) Notification API

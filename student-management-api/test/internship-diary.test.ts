@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken';
 import prisma from 'prisma-orm';
 import { startJobSupervisorSession } from 'prisma-orm/job-supervisor-session';
 import app from '../src/app.js';
+import { diaryCommentNotification } from '../src/utils/internship-diary.js';
 import { authAs, createTestUser, deleteTestUsers } from './test-helper.js';
 
 const api = supertest(app);
@@ -169,5 +170,27 @@ describe('job supervisor', () => {
     await api.post(`/supervisor-access/internships/${internship}/entries/${entry.id}/comments`).set(supervisorHeaders).send({ content: '<p>Hei</p>' });
     await api.delete('/students/deleteWorktimeEntry').set(asStudent()).send({ id: entry.id }).expect(200);
     assert.strictEqual(await prisma.internshipDiaryComment.count({ where: { entryId: entry.id } }), 0);
+  });
+});
+
+describe('notification of a comment', () => {
+  test('tells the student who commented on which workday, without the comment', () => {
+    const payload = diaryCommentNotification({
+      studentId: 42, internshipId: 5, entryId: 9, entryDate: new Date('2026-12-07T06:00:00Z'),
+      supervisor: { firstName: 'Maija', lastName: 'Ohjaaja' }, workplaceName: 'Yritys Oy',
+    });
+    assert.deepStrictEqual(payload.recipients, [42]);
+    assert.strictEqual(payload.notification.type, 'DiaryComment');
+    assert.strictEqual(payload.notification.internshipId, 5);
+    assert.strictEqual(payload.notification.entryId, 9);
+    assert.strictEqual(payload.notification.message, 'Työpaikkaohjaaja Maija Ohjaaja kommentoi työpäivääsi 7.12.2026.');
+  });
+
+  test('uses the day in Finland', () => {
+    const payload = diaryCommentNotification({
+      studentId: 42, internshipId: 5, entryId: 9, entryDate: new Date('2026-12-07T23:30:00Z'),
+      supervisor: { firstName: 'Maija', lastName: 'Ohjaaja' }, workplaceName: null,
+    });
+    assert.match(payload.notification.message, /8\.12\.2026/);
   });
 });

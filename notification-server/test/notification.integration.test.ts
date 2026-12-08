@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import supertest from "supertest";
 import { createApp } from "../src/app.js";
 import {
+    DiaryCommentNotification,
     ProjectReturnNotification,
     ProjectStatusChangeNotification,
 } from "../src/models/notification.js";
@@ -126,5 +127,33 @@ test("a cancelled return marks the teachers' notifications of it read", async ()
         }]);
     } finally {
         (ProjectReturnNotification as any).updateMany = original;
+    }
+});
+
+test("redis subscriber handler persists diary comment notifications for the student", async () => {
+    const saved: any[] = [];
+    const restore = restoreSave(DiaryCommentNotification, saved);
+
+    try {
+        await notificationSubscriberHandler(JSON.stringify({
+            recipients: [42],
+            notification: {
+                type: "DiaryComment",
+                internshipId: 5,
+                entryId: 9,
+                entryDate: "2026-12-07T06:00:00.000Z",
+                supervisorName: "Maija Ohjaaja",
+                workplaceName: "Yritys Oy",
+                message: "Työpaikkaohjaaja Maija Ohjaaja kommentoi työpäivääsi 7.12.2026.",
+            },
+        }));
+
+        assert.equal(saved.length, 1);
+        assert.equal(saved[0].recipient, "42");
+        assert.equal(saved[0].kind, "DiaryCommentNotification");
+        assert.equal(saved[0].internshipId, 5);
+        assert.equal(saved[0].supervisorName, "Maija Ohjaaja");
+    } finally {
+        restore();
     }
 });

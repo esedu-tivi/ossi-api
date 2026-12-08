@@ -15,7 +15,8 @@ import { logActivity } from "prisma-orm/activity";
 import { HttpError } from "../classes/HttpError.js";
 import { requireJobSupervisorSession } from "../utils/job-supervisor-access.js";
 import { durationMinutes } from "../utils/worktime.js";
-import { checkCommentContent, diaryCommentInclude, supervisorInternshipsWhere, toDiaryComment } from "../utils/internship-diary.js";
+import { checkCommentContent, diaryCommentInclude, diaryCommentNotification, supervisorInternshipsWhere, toDiaryComment } from "../utils/internship-diary.js";
+import { publishNotification } from "../redis.js";
 
 const router = express.Router();
 
@@ -171,13 +172,23 @@ router.post("/internships/:id/entries/:entryId/comments", async (req, res, next)
         const session = await requireJobSupervisorSession(req);
         const internship = await findOwnInternship(session.userId, parseParam(req.params.id, "harjoittelujakso"));
         const entryId = parseParam(req.params.entryId, "työpäivä");
-        const entry = await prisma.worktimeEntries.findFirst({ where: { id: entryId, internshipId: internship.id }, select: { id: true } });
+        const entry = await prisma.worktimeEntries.findFirst({ where: { id: entryId, internshipId: internship.id }, select: { id: true, studentId: true, startDate: true } });
         if (!entry) throw new HttpError(404, "Työpäivää ei löytynyt.");
 
         const comment = await prisma.internshipDiaryComment.create({
             data: { entryId: entry.id, authorId: session.userId, content: checkCommentContent(req.body?.content) },
             include: diaryCommentInclude.include,
         });
+
+        // The student is told of a new comment (not of a changed one).
+        publishNotification(diaryCommentNotification({
+            studentId: entry.studentId,
+            internshipId: internship.id,
+            entryId: entry.id,
+            entryDate: entry.startDate,
+            supervisor: session.user,
+            workplaceName: internship.workplace?.name ?? null,
+        }));
         res.json({ status: 200, success: true, comment: toDiaryComment(comment) });
     } catch (error) {
         next(error);
