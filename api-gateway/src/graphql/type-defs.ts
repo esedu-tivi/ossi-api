@@ -1000,7 +1000,21 @@ const newLocal = `#graphql
         time: DateTime!
     }
 
-    union Notification = ProjectReturnNotification | ProjectUpdateNotification | ProjectStatusChangeNotification | NewUserNotification
+    "A job supervisor commented on a workday of the student's internship diary. The comment is read on the diary page."
+    type DiaryCommentNotification {
+        id: ID!
+        internshipId: ID!
+        entryId: ID!
+        "The day of the workday."
+        entryDate: DateTime!
+        supervisorName: String!
+        workplaceName: String
+        message: String!
+        hasBeenRead: Boolean!
+        time: DateTime!
+    }
+
+    union Notification = ProjectReturnNotification | ProjectUpdateNotification | ProjectStatusChangeNotification | NewUserNotification | DiaryCommentNotification
 
     #--- End of Unions
 

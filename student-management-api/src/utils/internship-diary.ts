@@ -41,3 +41,29 @@ export const supervisorInternshipsWhere = (userId: number, now = new Date()) => 
     jobSupervisorUserId: userId,
     OR: [{ endDate: null }, { endDate: { gt: new Date(now.getTime() - ACCESS_AFTER_END_MS) } }],
 });
+
+const TIME_ZONE = "Europe/Helsinki";
+
+/**
+ * The notification the student gets when the job supervisor comments on a workday. Only
+ * who commented and which day: the comment itself is read on the diary page.
+ */
+export const diaryCommentNotification = (comment: {
+    studentId: number, internshipId: number, entryId: number, entryDate: Date,
+    supervisor: { firstName: string, lastName: string }, workplaceName: string | null,
+}) => {
+    const supervisorName = `${comment.supervisor.firstName} ${comment.supervisor.lastName}`;
+    const day = comment.entryDate.toLocaleDateString("fi-FI", { timeZone: TIME_ZONE });
+    return {
+        recipients: [comment.studentId],
+        notification: {
+            type: "DiaryComment",
+            internshipId: comment.internshipId,
+            entryId: comment.entryId,
+            entryDate: comment.entryDate,
+            supervisorName,
+            workplaceName: comment.workplaceName,
+            message: `Työpaikkaohjaaja ${supervisorName} kommentoi työpäivääsi ${day}.`,
+        },
+    };
+};

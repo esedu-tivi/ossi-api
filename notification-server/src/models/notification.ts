@@ -28,6 +28,10 @@ export const ProjectUpdateNotification = Notification.discriminator("ProjectUpda
 export const NewUserNotification = Notification.discriminator("NewUserNotification",
     new Schema({ userId: Number, scope: String, name: String, email: String, groupName: String, message: String }, { discriminatorKey: "kind" }));
 
+/** A job supervisor commented on a workday of the student's internship diary (työpäiväkirja). */
+export const DiaryCommentNotification = Notification.discriminator("DiaryCommentNotification",
+    new Schema({ internshipId: Number, entryId: Number, entryDate: Date, supervisorName: String, workplaceName: String, message: String }, { discriminatorKey: "kind" }));
+
 export const ProjectStatusChangeNotification = Notification.discriminator("ProjectStatusChangeNotification",
     new Schema({ projectId: Number, message: String, status: { type: String, enum: ["ACCEPTED", "REJECTED"] }, teacherComment: String }, { discriminatorKey: "kind" }
     ));
