@@ -41,6 +41,10 @@
     "./activity": {
       "import": "./dist/activity.js",
       "types": "./dist/activity.d.ts"
+    },
+    "./job-supervisor-session": {
+      "import": "./dist/job-supervisor-session.js",
+      "types": "./dist/job-supervisor-session.d.ts"
     }
   }
 }

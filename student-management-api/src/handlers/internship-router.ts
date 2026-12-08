@@ -8,6 +8,13 @@ const router = express();
 
 type InternshipWithoutId = Omit<Internship, "id">
 
+/** A date from the form, or null when empty. `new Date(undefined)` is an Invalid Date, not null. */
+const parseOptionalDate = (value: unknown) => {
+  if (value == null || value === "") return null
+  const date = new Date(value as string)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
 router.get("/:id", parseId, async (req: RequestWithId, res, next) => {
   try {
     const internships = await prisma.internship.findMany({
@@ -70,8 +77,8 @@ router.post("/", async (req, res, next) => {
     const { startDate, endDate, info, workplaceId, teacherId, studentId, jobSupervisorId, qualificationUnitId } = req.body.internship
 
     const parsedInternship: InternshipWithoutId = {
-      startDate: new Date(startDate) || null,
-      endDate: new Date(endDate) || null,
+      startDate: parseOptionalDate(startDate),
+      endDate: parseOptionalDate(endDate),
       info: info || null,
       workplaceId: workplaceId ? Number(workplaceId) : null,
       teacherUserId: teacherId ? Number(teacherId) : null,
@@ -116,8 +123,8 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
     const { startDate, endDate, info, workplaceId, teacherId, studentId, jobSupervisorId, qualificationUnitId } = req.body.internship
 
     const parsedInternship: InternshipWithoutId = {
-      startDate: new Date(startDate) || null,
-      endDate: new Date(endDate) || null,
+      startDate: parseOptionalDate(startDate),
+      endDate: parseOptionalDate(endDate),
       info: info || null,
       workplaceId: workplaceId ? Number(workplaceId) : null,
       teacherUserId: teacherId ? Number(teacherId) : null,
@@ -149,7 +156,7 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
       id: editedInternship.id,
       startDate: editedInternship.startDate || null,
       endDate: editedInternship.endDate || null,
-      info: editedInternship.endDate || null,
+      info: editedInternship.info || null,
       workplace: editedInternship.workplace ? {
         ...editedInternship.workplace,
         jobSupervisor: editedInternship.jobSupervisor ? {

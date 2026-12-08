@@ -24,6 +24,8 @@ import { StaffRouter } from './handlers/staff-router.js';
 import { CompetencesRouter } from './handlers/competences-router.js';
 import { ActivityRouter } from './handlers/activity-router.js';
 import { teacherRoleMiddleware } from './utils/teacher-roles.js';
+import { jobSupervisorMiddleware } from './utils/job-supervisor-access.js';
+import { SupervisorAccessRouter } from './handlers/supervisor-access-router.js';
 
 const app = express();
 
@@ -31,6 +33,10 @@ app.use(json());
 
 // A teacher may do only what their role allows (issue #75).
 app.use(teacherRoleMiddleware);
+
+// A job supervisor reaches only /supervisor-access (harjoittelujakso).
+app.use(jobSupervisorMiddleware);
+app.use("/supervisor-access", SupervisorAccessRouter);
 
 app.use("/students", StudentRouter);
 app.use("/worktime", WorktimeRouter);

@@ -192,23 +192,32 @@ const deleteWorktimeEntry = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.deleteWorktimeEntry(args)
 }
 
-const requestMagicLink = async (parent, args, context, info) => {
-    const response = await axios.post(
-        process.env.INTERNAL_AUTH_API_URL + "/auth/magic-link/request", args
-    );
-    return response.data;
-}
-
-const verifyMagicLink = async (_: unknown, args: { id: string, token: string }) => {
+// Job supervisor login (harjoittelujakso): auth-api keeps the links, codes and sessions.
+const postToMagicLinkApi = async (path: string, body: object): Promise<any> => {
     try {
-        const response = await axios.post(
-            process.env.INTERNAL_AUTH_API_URL + "/auth/magic-link/verify", args
-        );
+        const response = await axios.post(process.env.INTERNAL_AUTH_API_URL + "/auth/magic-link" + path, body);
         return response.data;
     } catch (error: any) {
         const message = error.response?.data?.error || "Unknown error";
         throw new Error(message);
     }
+};
+
+const requestMagicLink = async (_: unknown, args: { email: string }, context) =>
+    postToMagicLinkApi("/request", { email: args.email, teacherId: context.user?.id });
+
+const verifyMagicLink = async (_: unknown, args: { id: string, token: string }) =>
+    postToMagicLinkApi("/verify", { id: args.id, token: args.token });
+
+const requestJobSupervisorCode = async (_: unknown, args: { email: string }) =>
+    postToMagicLinkApi("/code/request", { email: args.email });
+
+const verifyJobSupervisorCode = async (_: unknown, args: { email: string, code: string }) =>
+    postToMagicLinkApi("/code/verify", { email: args.email, code: args.code });
+
+const revokeJobSupervisorAccess = async (_: unknown, args: { jobSupervisorId: string }, context) => {
+    const data = await postToMagicLinkApi("/revoke", { jobSupervisorId: args.jobSupervisorId, teacherId: context.user?.id });
+    return { status: 200, success: true, revokedSessions: data.revokedSessions };
 };
 
 const markNotificationAsRead = async (parent, args, context, info) => {
@@ -270,6 +279,9 @@ export const Mutation = {
     unassignQualificationUnitFromStudent,
     requestMagicLink,
     verifyMagicLink,
+    requestJobSupervisorCode,
+    verifyJobSupervisorCode,
+    revokeJobSupervisorAccess,
     setUpStudent,
     createProject,
     createPart,

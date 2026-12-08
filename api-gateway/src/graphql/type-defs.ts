@@ -4,6 +4,7 @@ const newLocal = `#graphql
     directive @authenticated on FIELD_DEFINITION
     directive @authenticatedAsTeacher on FIELD_DEFINITION
     directive @authenticatedAsStudent on FIELD_DEFINITION
+    directive @authenticatedAsJobSupervisor on FIELD_DEFINITION
 
 
     # --- Enums ---
@@ -833,11 +834,11 @@ const newLocal = `#graphql
 
     type InternshipForJobSupervisor {
         id: ID!
-        startDate: DateTime!
-        endDate: DateTime!
+        startDate: DateTime
+        endDate: DateTime
         info: String
-        teacher: TeacherForInternship!
-        student: StudentForInternship!
+        teacher: TeacherForInternship
+        student: StudentForInternship
         qualificationUnit: QualificationUnitForInternship
     }
 
@@ -1039,12 +1040,40 @@ const newLocal = `#graphql
 
     type MagicLinkRequestResponse {
         ok: Boolean!
+        "Why the link was not sent, e.g. the job supervisor has no internship going on."
+        message: String
     }
 
     type MagicLinkVerifyResponse {
         ok: Boolean!
         jwt: String
+        "When the job supervisor's session ends."
+        expiresAt: DateTime
         message: String
+    }
+
+    type RevokeJobSupervisorAccessResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        "How many sessions were ended."
+        revokedSessions: Int
+    }
+
+    "The logged-in job supervisor's session."
+    type JobSupervisorSession {
+        id: ID!
+        firstName: String!
+        lastName: String!
+        email: String!
+        expiresAt: DateTime!
+    }
+
+    type JobSupervisorSessionResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        session: JobSupervisorSession
     }
 
     type SetUpStudentResponse {
@@ -1611,6 +1640,8 @@ const newLocal = `#graphql
     # --- Query & Mutation ---
 
     type Query {
+        "The logged-in job supervisor's session; fails when it has ended or been revoked."
+        jobSupervisorSession: JobSupervisorSessionResponse! @authenticatedAsJobSupervisor
         me: MeResponse! @authenticated
         amISetUp: AmISetUpResponse! @authenticated
         students: StudentsResponse! @authenticatedAsTeacher
@@ -1707,8 +1738,16 @@ const newLocal = `#graphql
         "Teacher: remove a unit from the student. Mandatory units of a full-qualification student cannot be removed."
         unassignQualificationUnitFromStudent(studentId: ID!, qualificationUnitId: ID!): UpdateStudyPlanResponse! @authenticatedAsTeacher
 
+        "Sends a one-time login link (7 days) to a job supervisor with an internship going on."
         requestMagicLink(email: String!): MagicLinkRequestResponse! @authenticatedAsTeacher
+        "Opens the link: starts a job supervisor session of at most 7 days."
         verifyMagicLink(id: ID!, token: String!): MagicLinkVerifyResponse!
+        "A job supervisor asks for a login code by email. Always ok, so as not to tell which emails exist."
+        requestJobSupervisorCode(email: String!): MagicLinkRequestResponse!
+        "Logs in a job supervisor with the code: a new session of at most 7 days."
+        verifyJobSupervisorCode(email: String!, code: String!): MagicLinkVerifyResponse!
+        "Ends the job supervisor's sessions and removes the unused link and code."
+        revokeJobSupervisorAccess(jobSupervisorId: ID!): RevokeJobSupervisorAccessResponse! @authenticatedAsTeacher
 
         createProject(project: CreateProjectInput!): CreateProjectResponse! @authenticatedAsTeacher
         updateProject(id: ID!, project: UpdateProjectInput!): UpdateProjectResponse! @authenticatedAsTeacher

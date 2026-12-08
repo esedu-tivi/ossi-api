@@ -47,6 +47,13 @@ export const authenticatedAsTeacherDirectiveTransformer = createDirectiveTransfo
     "Not authorized."
 );
 
+// The session in the database is checked by student-management-api on each request.
+export const authenticatedAsJobSupervisorDirectiveTransformer = createDirectiveTransformer(
+    "authenticatedAsJobSupervisor",
+    (user) => user?.type == "JOB_SUPERVISOR" && typeof user?.sessionId == "string",
+    "Not authorized."
+);
+
 export const authenticatedAsStudentDirectiveTransformer = createDirectiveTransformer(
     "authenticatedAsStudent",
     (user) => user?.type == "STUDENT",

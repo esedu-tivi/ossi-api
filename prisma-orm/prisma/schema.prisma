@@ -367,6 +367,7 @@ model User {
   announcement   NewUserAnnouncement?
   activities     ActivityLog[]  @relation("ActivityActor")
   activityAbout  ActivityLog[]  @relation("ActivitySubject")
+  jobSupervisorSessions JobSupervisorSession[]
 
   @@map("users")
 }
@@ -394,6 +395,33 @@ model Internship {
   qualificationUnit   QualificationUnit?  @relation(fields: [qualificationUnitId], references: [id])
   qualificationUnitId Int?
   studentCompetences  StudentCompetence[]
+}
+
+// A job supervisor's login (harjoittelujakso): a link or a code starts a session of at most
+// 7 days. Only an unrevoked, unexpired session gives access, so old links and tokens do not.
+model JobSupervisorSession {
+  id        String    @id @default(cuid())
+  userId    Int       @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "link" or "code"
+  method    String    @db.VarChar(16)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("job_supervisor_sessions")
+}
+
+// A one-time code a job supervisor asks for by email when the session has ended.
+model JobSupervisorLoginCode {
+  email     String   @id @db.VarChar(128)
+  codeHash  String   @map("code_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("job_supervisor_login_codes")
 }
 
 model MagicLinkToken {

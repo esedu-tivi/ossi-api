@@ -175,6 +175,10 @@ const ePerusteetUnits: Resolver<null, { perusteId: string }> = async (_, args, c
     return await context.dataSources.studentManagementAPI.getEPerusteetUnits(args.perusteId);
 }
 
+const jobSupervisorSession = async (_, __, context) => {
+    return await context.dataSources.studentManagementAPI.getJobSupervisorSession()
+}
+
 const worktimeEntries = async (_, args, context) => {
     const { studentId, ...filters } = args;
     return await context.dataSources.studentManagementAPI.getWorktimeEntries(studentId, filters);
@@ -269,6 +273,7 @@ export const Query = {
     assignedStudentGroups,
     assignedTags,
     teachingQualificationUnits,
+    jobSupervisorSession,
     qualifications,
     qualification,
     qualificationUnit,
