@@ -306,7 +306,7 @@ model Student {
   studentGroupId                        Int?
   internships                           Internship[]
   worktimeEntries                       WorktimeEntries[]
-  /// After how many weekdays without worktime on an open project the student is reminded; null or 0 = no reminder.
+  /// After how many weekdays without worktime on an open project or a running internship the student is reminded; null or 0 = no reminder.
   worktimeReminderDays                  Int?                                   @default(2) @map("worktime_reminder_days")
 
   competences     StudentCompetence[]

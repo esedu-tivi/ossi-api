@@ -129,3 +129,38 @@ export async function assertWorktimeEntryEditable(entry: { studentId: number, pr
         throw new HttpError(400, "Palautetun tai hyväksytyn projektin työaikaa ei voi muuttaa.");
     }
 }
+
+/**
+ * The student's internships going on today (in Finland) without a workday for at least
+ * `reminderDays` weekdays (työpäiväkirja). Without workdays the weekdays are counted from
+ * the first day of the internship, which itself is a workday to write. Today is not counted.
+ */
+export async function internshipReminders(studentId: number, reminderDays: number, now = new Date()) {
+    if (reminderDays <= 0) return [];
+    const today = finnishDate(now);
+    const internships = await prisma.internship.findMany({
+        where: { studentUserId: studentId, startDate: { not: null } },
+        select: {
+            id: true,
+            startDate: true,
+            endDate: true,
+            workplace: { select: { name: true } },
+            worktimeEntries: { select: { endDate: true }, orderBy: { endDate: "desc" }, take: 1 },
+        },
+    });
+    const DAY = 24 * 60 * 60 * 1000;
+    return internships
+        .filter(internship => finnishDate(internship.startDate!) <= today && (!internship.endDate || finnishDate(internship.endDate) >= today))
+        .map(internship => {
+            const lastEntryAt = internship.worktimeEntries[0]?.endDate ?? null;
+            const countFrom = lastEntryAt ?? new Date(internship.startDate!.getTime() - DAY);
+            return {
+                internshipId: internship.id,
+                workplaceName: internship.workplace?.name ?? null,
+                lastEntryAt,
+                weekdaysWithoutWorktime: weekdaysBetween(countFrom, now),
+            };
+        })
+        .filter(internship => internship.weekdaysWithoutWorktime >= reminderDays)
+        .sort((a, b) => b.weekdaysWithoutWorktime - a.weekdaysWithoutWorktime);
+}
