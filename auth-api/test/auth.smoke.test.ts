@@ -37,3 +37,17 @@ test("magic-link verify validation rejects empty payload", async () => {
 
     assert.equal(response.body.error, "Invalid link");
 });
+
+test("job supervisor code verify rejects a missing email or a malformed code", async () => {
+    await api.post("/auth/magic-link/code/verify").send({}).expect(400);
+    await api.post("/auth/magic-link/code/verify").send({ email: "a@b.fi", code: "12345" }).expect(400);
+    await api.post("/auth/magic-link/code/verify").send({ email: "a@b.fi", code: "abcdef" }).expect(400);
+});
+
+test("job supervisor code request needs an email", async () => {
+    await api.post("/auth/magic-link/code/request").send({}).expect(400);
+});
+
+test("revoke needs a job supervisor id", async () => {
+    await api.post("/auth/magic-link/revoke").send({ jobSupervisorId: "x" }).expect(400);
+});

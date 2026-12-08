@@ -91,13 +91,30 @@ Service root is internal container URL `http://auth-api:3000`.
 - `GET /health`
 - `GET /ready`
 - `POST /login`
-- `POST /auth/magic-link/request`
-- `POST /auth/magic-link/verify`
+- `POST /auth/magic-link/request` (teacher): one-time link to a job supervisor, valid 7 days
+- `POST /auth/magic-link/verify`: opens the link, starts a job supervisor session
+- `POST /auth/magic-link/code/request`: a job supervisor asks for a six-digit code by email
+- `POST /auth/magic-link/code/verify`: logs in with the code, starts a new session
+- `POST /auth/magic-link/revoke` (teacher): ends the supervisor's sessions, removes the unused link and code
 
 Implementation:
 
 - `auth-api/src/routes/auth-router.ts`
 - `auth-api/src/routes/magicLink-router.ts`
+- `prisma-orm/job-supervisor-session.ts` (shared with student-management-api)
+
+#### Job supervisor sessions (harjoittelujakso)
+
+A job supervisor has no Microsoft account. A link from a teacher or a code by email
+starts a session (`job_supervisor_sessions`) of 7 days, ending at the latest 14 days after
+the supervisor's last internship. An internship without an end date is open. The code is
+valid 15 minutes and 5 tries, and a new one is sent at most once a minute.
+
+The JWT carries `sessionId`. The gateway lets a job supervisor reach only fields marked
+`@authenticatedAsJobSupervisor`; student-management-api lets them reach only
+`/supervisor-access` and checks there on every request that the session is still active
+in the database. A revoked or ended session therefore gives no access even when its
+token has not expired.
 
 ### 4) Notification API
 

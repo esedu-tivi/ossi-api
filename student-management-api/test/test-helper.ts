@@ -74,12 +74,14 @@ export async function createTestUser(scope: 'STUDENT' | 'TEACHER' | 'JOB_SUPERVI
   });
   if (scope === 'STUDENT') await prisma.student.create({ data: { userId: user.id } });
   if (scope === 'TEACHER') await prisma.teacher.create({ data: { userId: user.id, role } });
+  if (scope === 'JOB_SUPERVISOR') await prisma.jobSupervisor.create({ data: { userId: user.id } });
   return user.id;
 }
 
 export async function deleteTestUsers(ids: number[]) {
   await prisma.student.deleteMany({ where: { userId: { in: ids } } });
   await prisma.teacher.deleteMany({ where: { userId: { in: ids } } });
+  await prisma.jobSupervisor.deleteMany({ where: { userId: { in: ids } } });
   await prisma.user.deleteMany({ where: { id: { in: ids } } });
 }
 

@@ -684,6 +684,11 @@ class StudentManagementAPI extends RESTDataSource {
         )
     }
 
+    /** The logged-in job supervisor's session (the token tells whose). */
+    async getJobSupervisorSession() {
+        return this.get(this.baseURL + `/supervisor-access/session`)
+    }
+
     async getJobSupervisor(jobSupervisorId: string) {
         return this.get(
             this.baseURL + `/jobSupervisor/${jobSupervisorId}`

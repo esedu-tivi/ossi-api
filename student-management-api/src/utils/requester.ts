@@ -11,6 +11,8 @@ import { HttpError } from "../classes/HttpError.js";
 export interface Requester {
     id: number
     type: string
+    /** A job supervisor's session (harjoittelujakso). */
+    sessionId?: string
 }
 
 export function getRequester(req: Request): Requester | null {
@@ -20,7 +22,9 @@ export function getRequester(req: Request): Requester | null {
     if (!payload || typeof payload === "string") {
         throw new HttpError(401, "Virheellinen tunniste.");
     }
-    return { id: Number(payload.id), type: String(payload.type) };
+    const requester: Requester = { id: Number(payload.id), type: String(payload.type) };
+    if (typeof payload.sessionId === "string") requester.sessionId = payload.sessionId;
+    return requester;
 }
 
 /** The requester is the student or a teacher. */

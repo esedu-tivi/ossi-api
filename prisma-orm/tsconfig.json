@@ -29,6 +29,7 @@
     "index.ts",
     "validate-env.ts",
     "activity.ts",
+    "job-supervisor-session.ts",
     "prisma/**/*.ts",
     "generated/**/*.ts",
     "prisma.config.ts"

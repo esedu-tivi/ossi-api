@@ -12,6 +12,9 @@ export const ACTIVITY_ACTIONS = [
     "LOGIN",
     "FIRST_LOGIN",
     "LOGIN_FAILED",
+    // Job supervisors (harjoittelujakso)
+    "JOB_SUPERVISOR_LINK_SENT",
+    "JOB_SUPERVISOR_ACCESS_REVOKE",
     // Projects
     "PROJECT_START",
     "PROJECT_CANCEL",

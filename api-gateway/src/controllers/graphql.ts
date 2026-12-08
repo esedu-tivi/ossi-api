@@ -9,6 +9,7 @@ import { config } from "../config.js";
 import { type ApolloContext, type UserContext } from "../graphql/context.js";
 import { StudentManagementAPI } from "../graphql/data-sources/student-management-api.js";
 import {
+    authenticatedAsJobSupervisorDirectiveTransformer,
     authenticatedAsStudentDirectiveTransformer,
     authenticatedAsTeacherDirectiveTransformer,
     authenticatedDirectiveTransformer,
@@ -70,6 +71,7 @@ let schema = makeExecutableSchema({
 schema = authenticatedDirectiveTransformer(schema);
 schema = authenticatedAsTeacherDirectiveTransformer(schema);
 schema = authenticatedAsStudentDirectiveTransformer(schema);
+schema = authenticatedAsJobSupervisorDirectiveTransformer(schema);
 
 const server = new ApolloServer<ApolloContext>({ schema });
 

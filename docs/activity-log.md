@@ -6,8 +6,10 @@ OSSI tallentaa toimintalokiin, kuka teki mitä ja milloin (#93). Lokin avulla n�
 
 | Toiminto | Kirjaaja | Lisätiedot |
 | --- | --- | --- |
-| `LOGIN`, `FIRST_LOGIN` | auth-api | kirjautumistapa (`microsoft`, `dev`, `magic-link`) |
+| `LOGIN`, `FIRST_LOGIN` | auth-api | kirjautumistapa (`microsoft`, `dev`, `magic-link`, `code`) |
 | `LOGIN_FAILED` | auth-api | syy; tuntemattoman tunnuksen sähköpostiosoite |
+| `JOB_SUPERVISOR_LINK_SENT` | auth-api | ei lisätietoja; tekijä on opettaja, kohde työpaikkaohjaaja |
+| `JOB_SUPERVISOR_ACCESS_REVOKE` | auth-api | katkaistujen istuntojen määrä |
 | `PROJECT_START`, `PROJECT_CANCEL` | SMA | `automatic` (ulkoinen tehtävä), `teamId`, `leftTeam` |
 | `PROJECT_RETURN`, `PROJECT_RETURN_CANCEL` | SMA | `team`, `automatic` (testi, jossa on avoimia kysymyksiä) |
 | `PROJECT_ACCEPT`, `PROJECT_REJECT` | SMA | kuitattujen osaamisten määrä, `automatic` (testi tai ulkoinen tehtävä) |
