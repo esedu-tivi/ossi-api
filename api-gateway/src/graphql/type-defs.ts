@@ -605,6 +605,15 @@ const newLocal = `#graphql
         weekdaysWithoutWorktime: Int!
     }
 
+    "An internship going on without a workday in the diary for some weekdays."
+    type WorktimeReminderInternship {
+        internshipId: ID!
+        workplaceName: String
+        "The end of the last workday; empty when there is none."
+        lastEntryAt: DateTime
+        weekdaysWithoutWorktime: Int!
+    }
+
     type WorktimeRemindersResponse {
         success: Boolean!
         status: Int!
@@ -612,6 +621,7 @@ const newLocal = `#graphql
         "After how many weekdays the student is reminded; 0 or empty = no reminder."
         reminderDays: Int
         projects: [WorktimeReminderProject!]
+        internships: [WorktimeReminderInternship!]
     }
 
     type WorktimeReminderDaysResponse {

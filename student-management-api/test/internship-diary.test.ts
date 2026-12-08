@@ -8,6 +8,7 @@ import prisma from 'prisma-orm';
 import { startJobSupervisorSession } from 'prisma-orm/job-supervisor-session';
 import app from '../src/app.js';
 import { diaryCommentNotification } from '../src/utils/internship-diary.js';
+import { internshipReminders } from '../src/utils/worktime.js';
 import { authAs, createTestUser, deleteTestUsers } from './test-helper.js';
 
 const api = supertest(app);
@@ -192,5 +193,48 @@ describe('notification of a comment', () => {
       supervisor: { firstName: 'Maija', lastName: 'Ohjaaja' }, workplaceName: null,
     });
     assert.match(payload.notification.message, /8\.12\.2026/);
+  });
+});
+
+describe('reminder of workdays not written', () => {
+  const reminders = () => api.get(`/worktime/students/${student}/reminders`).set(asStudent()).expect(200);
+
+  test('an internship going on without workdays is reminded of; an ended one is not', async () => {
+    const response = await reminders();
+    assert.deepStrictEqual(response.body.internships.map((row: { internshipId: number }) => row.internshipId), [internship]);
+    assert.ok(response.body.internships[0].weekdaysWithoutWorktime >= 2);
+    assert.strictEqual(response.body.internships[0].lastEntryAt, null);
+  });
+
+  test('a workday written yesterday ends the reminder', async () => {
+    await createWorkday(workday(-1));
+    assert.deepStrictEqual((await reminders()).body.internships, []);
+  });
+
+  test('no reminder when the teacher has turned reminders off', async () => {
+    await prisma.student.update({ where: { userId: student }, data: { worktimeReminderDays: 0 } });
+    try {
+      assert.deepStrictEqual((await reminders()).body.internships, []);
+    } finally {
+      await prisma.student.update({ where: { userId: student }, data: { worktimeReminderDays: 2 } });
+    }
+  });
+
+  test('the first day of the internship is a workday to write; one not started or ended is not reminded of', async () => {
+    const third = await createTestUser('STUDENT');
+    const own = await prisma.internship.create({
+      data: { studentUserId: third, startDate: new Date('2026-12-07T00:00:00Z'), endDate: new Date('2026-12-18T00:00:00Z') },
+    });
+    try {
+      const at = (iso: string) => internshipReminders(third, 2, new Date(iso));
+      // Monday 7.12. is the first day: on Wednesday Monday and Tuesday are without a workday.
+      assert.deepStrictEqual((await at('2026-12-09T10:00:00+02:00')).map(row => [row.internshipId, row.weekdaysWithoutWorktime]), [[own.id, 2]]);
+      assert.deepStrictEqual(await at('2026-12-08T10:00:00+02:00'), []); // only Monday so far
+      assert.deepStrictEqual(await at('2026-12-04T10:00:00+02:00'), []); // not started
+      assert.deepStrictEqual(await at('2026-12-21T10:00:00+02:00'), []); // ended
+    } finally {
+      await prisma.internship.delete({ where: { id: own.id } });
+      await deleteTestUsers([third]);
+    }
   });
 });

@@ -134,6 +134,12 @@ logged as `INTERNSHIP_VIEW`. A new comment (not a changed one) sends the student
 workday, not the comment itself. Texts are stored as HTML and sanitized by the user interface
 when shown.
 
+`worktimeReminders(studentId)` reminds of workdays not written as it does of open
+projects without worktime, with the same setting (`worktimeReminderDays`, set by the
+teacher; 0 or null = no reminders). `internships` lists the internships going on today
+(Finnish time) whose latest workday is at least that many weekdays ago. Without workdays
+the count starts from the first day of the internship; today is not counted.
+
 ### 4) Notification API
 
 Base URL (host): `http://localhost:3001/notifications`

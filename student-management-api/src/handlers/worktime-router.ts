@@ -5,7 +5,8 @@
 //                                                                      entries, newest first; a workday
 //                                                                      of an internship has its diary
 //                                                                      comments
-//   GET /worktime/students/:id/reminders                               open projects without worktime
+//   GET /worktime/students/:id/reminders                               open projects without worktime, and
+//                                                                      internships going on without workdays
 //   PUT /worktime/students/:id/reminder-days   { days }                the student's reminder limit (teacher)
 
 import express from "express";
@@ -13,7 +14,7 @@ import prisma from "prisma-orm";
 import { HttpError } from "../classes/HttpError.js";
 import { parseId } from "../utils/middleware.js";
 import { assertCanActForStudent, getRequester } from "../utils/requester.js";
-import { durationMinutes, weekdaysBetween } from "../utils/worktime.js";
+import { durationMinutes, internshipReminders, weekdaysBetween } from "../utils/worktime.js";
 import { diaryCommentInclude, toDiaryComment } from "../utils/internship-diary.js";
 import type { RequestWithId } from "../types.js";
 
@@ -84,7 +85,7 @@ router.get("/students/:id/reminders", parseId, async (req: RequestWithId, res, n
         const student = await findStudent(req);
         const reminderDays = student.worktimeReminderDays ?? 0;
         if (reminderDays <= 0) {
-            return res.json({ status: 200, success: true, reminderDays, projects: [] });
+            return res.json({ status: 200, success: true, reminderDays, projects: [], internships: [] });
         }
 
         const openProjects = await prisma.assignedProjectsForStudent.findMany({
@@ -110,7 +111,9 @@ router.get("/students/:id/reminders", parseId, async (req: RequestWithId, res, n
             .filter(project => project.weekdaysWithoutWorktime >= reminderDays)
             .sort((a, b) => b.weekdaysWithoutWorktime - a.weekdaysWithoutWorktime);
 
-        res.json({ status: 200, success: true, reminderDays, projects });
+        const internships = await internshipReminders(student.userId, reminderDays, now);
+
+        res.json({ status: 200, success: true, reminderDays, projects, internships });
     } catch (error) {
         next(error);
     }
