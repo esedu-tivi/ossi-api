@@ -40,6 +40,8 @@ export const ACTIVITY_ACTIONS = [
     // Views opened, logged by the user interface
     "PROJECT_VIEW",
     "THEME_VIEW",
+    // A job supervisor opened a student's internship (logged by SMA)
+    "INTERNSHIP_VIEW",
 ] as const;
 
 export type ActivityAction = typeof ACTIVITY_ACTIONS[number];

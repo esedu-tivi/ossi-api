@@ -457,6 +457,99 @@ const newLocal = `#graphql
         "The project of the entry; empty for general study time. Given by worktimeEntries."
         project: WorktimeProject
         durationMinutes: Int
+        "A workday of an internship (työpäiväkirja); the description is then the diary text, HTML."
+        internshipId: ID
+        "Given by worktimeEntries."
+        internship: WorktimeInternship
+        "The job supervisor's comments on a workday, oldest first. Given by worktimeEntries."
+        comments: [DiaryComment!]
+    }
+
+    type WorktimeInternship {
+        id: ID!
+        workplaceName: String
+    }
+
+    "A comment on a workday of the internship diary. The content is HTML."
+    type DiaryComment {
+        id: ID!
+        content: String!
+        createdAt: DateTime!
+        updatedAt: DateTime!
+        "Empty when the writer has been removed."
+        author: DiaryCommentAuthor
+    }
+
+    type DiaryCommentAuthor {
+        id: ID!
+        firstName: String!
+        lastName: String!
+    }
+
+    type DiaryCommentResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        comment: DiaryComment
+    }
+
+    type SupervisorPerson {
+        id: ID!
+        firstName: String!
+        lastName: String!
+        email: String
+    }
+
+    type SupervisorWorkplace {
+        id: ID!
+        name: String!
+    }
+
+    type SupervisorQualificationUnit {
+        id: ID!
+        name: String!
+    }
+
+    "A workday of the internship diary, as the job supervisor sees it."
+    type SupervisorWorkday {
+        id: ID!
+        startDate: DateTime!
+        endDate: DateTime!
+        "The diary text, HTML."
+        description: String
+        durationMinutes: Int!
+        comments: [DiaryComment!]!
+    }
+
+    "An internship of a student the job supervisor supervises."
+    type SupervisorInternship {
+        id: ID!
+        startDate: DateTime
+        endDate: DateTime
+        info: String
+        student: SupervisorPerson
+        teacher: SupervisorPerson
+        workplace: SupervisorWorkplace
+        qualificationUnit: SupervisorQualificationUnit
+        totalMinutes: Int!
+        workdayCount: Int!
+        lastEntryAt: DateTime
+        "Newest first. Given by supervisorInternship."
+        entries: [SupervisorWorkday!]
+    }
+
+    type SupervisorInternshipsResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        internships: [SupervisorInternship!]
+    }
+
+    type SupervisorInternshipResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        internship: SupervisorInternship
     }
 
     type WorktimeProject {
@@ -1681,8 +1774,12 @@ const newLocal = `#graphql
         groupWorkTeams: GroupWorkTeamsResponse! @authenticatedAsTeacher
         "Teacher: returned projects of the teacher's students (groups, projects taught, followed tags), oldest first."
         projectsToReview: ProjectsToReviewResponse! @authenticatedAsTeacher
-        "A student's worktime entries: in a period, of one project, or only general study time (general: true)."
-        worktimeEntries(studentId: ID!, from: DateTime, to: DateTime, projectId: ID, general: Boolean): WorktimeEntriesResponse! @authenticated
+        "A student's worktime entries: in a period, of one project, only general study time (general: true; neither a project nor an internship), or the workdays of an internship diary (internshipId)."
+        worktimeEntries(studentId: ID!, from: DateTime, to: DateTime, projectId: ID, general: Boolean, internshipId: ID): WorktimeEntriesResponse! @authenticated
+        "The job supervisor's students' internships, going on or ended at most 14 days ago."
+        supervisorInternships: SupervisorInternshipsResponse! @authenticatedAsJobSupervisor
+        "One of them with its workdays and comments."
+        supervisorInternship(id: ID!): SupervisorInternshipResponse! @authenticatedAsJobSupervisor
         "A student's open projects without worktime for the student's number of weekdays."
         worktimeReminders(studentId: ID!): WorktimeRemindersResponse! @authenticated
         "Teacher: old OSSI theme days for an OSSI 2 unit. fresh: fetch from the old OSSI now."
@@ -1781,8 +1878,8 @@ const newLocal = `#graphql
         assignProjectToStudent(studentId: ID! , projectId:ID! ): GenericResponse!  @authenticated
         updateStudentProject(studentId: ID! , projectId:ID!, update: UpdateStudentProjectInput!) : GenericResponse @authenticated
         unassignProjectFromStudent(studentId:ID! , projectId:ID!) : GenericResponse   @authenticated
-        "Without projectId the entry is general study time."
-        createWorktimeEntry(studentId:ID! , projectId:ID, entry: StudentWorktimeInput): WorktimeEntryResponse @authenticated
+        "For a project (projectId), a workday of an internship (internshipId; the description is HTML), or without either general study time."
+        createWorktimeEntry(studentId:ID! , projectId:ID, internshipId: ID, entry: StudentWorktimeInput): WorktimeEntryResponse @authenticated
         "Teacher or counselor: acknowledge osaamiset for a student. RECOGNITION needs a description, WORKPLACE the student's internship."
         saveQuiz(projectId: ID!, passPercent: Int, questions: [QuizQuestionInput!]!): SaveQuizResponse! @authenticatedAsTeacher
         "Creates or replaces an external task's key (#85); the key is shown only in the answer."
@@ -1820,6 +1917,12 @@ const newLocal = `#graphql
         "Changes the times and description of an entry; its project stays."
         updateWorktimeEntry(id: ID!, entry: StudentWorktimeInput!): WorktimeEntryResponse @authenticated
         deleteWorktimeEntry(id:ID!): WorktimeEntryResponse @authenticated
+        "A job supervisor comments on a workday of the internship diary. The content is HTML."
+        createDiaryComment(internshipId: ID!, entryId: ID!, content: String!): DiaryCommentResponse! @authenticatedAsJobSupervisor
+        "A job supervisor changes their own comment."
+        updateDiaryComment(id: ID!, content: String!): DiaryCommentResponse! @authenticatedAsJobSupervisor
+        "A job supervisor removes their own comment."
+        deleteDiaryComment(id: ID!): DiaryCommentResponse! @authenticatedAsJobSupervisor
         markNotificationAsRead(id: ID!): MarkNotificationAsReadResponse! @authenticated
 
         createConversation(participantIds: [ID!]!): Conversation! @authenticated

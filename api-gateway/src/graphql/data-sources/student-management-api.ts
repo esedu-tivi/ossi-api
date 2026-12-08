@@ -371,12 +371,13 @@ class StudentManagementAPI extends RESTDataSource {
         );
     }
 
-    async getWorktimeEntries(studentId, filters: { from?: Date, to?: Date, projectId?: string, general?: boolean }) {
+    async getWorktimeEntries(studentId, filters: { from?: Date, to?: Date, projectId?: string, general?: boolean, internshipId?: string }) {
         const params = new URLSearchParams();
         if (filters.from) params.set("from", new Date(filters.from).toISOString());
         if (filters.to) params.set("to", new Date(filters.to).toISOString());
         if (filters.projectId) params.set("projectId", String(filters.projectId));
         if (filters.general) params.set("general", "true");
+        if (filters.internshipId) params.set("internshipId", String(filters.internshipId));
         return this.get(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/worktime/students/${studentId}/entries`, { params }
         );
@@ -687,6 +688,29 @@ class StudentManagementAPI extends RESTDataSource {
     /** The logged-in job supervisor's session (the token tells whose). */
     async getJobSupervisorSession() {
         return this.get(this.baseURL + `/supervisor-access/session`)
+    }
+
+    async getSupervisorInternships() {
+        return this.get(this.baseURL + `/supervisor-access/internships`)
+    }
+
+    async getSupervisorInternship(id: string) {
+        return this.get(this.baseURL + `/supervisor-access/internships/${encodeURIComponent(id)}`)
+    }
+
+    async createDiaryComment(internshipId: string, entryId: string, content: string) {
+        return this.post(
+            this.baseURL + `/supervisor-access/internships/${encodeURIComponent(internshipId)}/entries/${encodeURIComponent(entryId)}/comments`,
+            { body: { content } }
+        )
+    }
+
+    async updateDiaryComment(id: string, content: string) {
+        return this.put(this.baseURL + `/supervisor-access/comments/${encodeURIComponent(id)}`, { body: { content } })
+    }
+
+    async deleteDiaryComment(id: string) {
+        return this.delete(this.baseURL + `/supervisor-access/comments/${encodeURIComponent(id)}`)
     }
 
     async getJobSupervisor(jobSupervisorId: string) {

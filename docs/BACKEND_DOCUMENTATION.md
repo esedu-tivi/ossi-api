@@ -116,6 +116,22 @@ The JWT carries `sessionId`. The gateway lets a job supervisor reach only fields
 in the database. A revoked or ended session therefore gives no access even when its
 token has not expired.
 
+#### Internship diary (työpäiväkirja)
+
+A workday of the diary is a worktime entry (`student_worktime_tracker`) with
+`internship_id`: start and end time, and the diary text as HTML in `description`. The
+student writes it with `createWorktimeEntry(internshipId)`; it must be the student's own
+internship and the day within the internship. `worktimeEntries(internshipId)` gives the
+workdays with the job supervisor's comments (`internship_diary_comments`), and
+`general: true` leaves out both project and internship entries.
+
+The job supervisor reaches them through `/supervisor-access` (gateway:
+`supervisorInternships`, `supervisorInternship`, `createDiaryComment`,
+`updateDiaryComment`, `deleteDiaryComment`): only their own internships that are going on
+or ended at most 14 days ago, and only their own comments. Opening an internship is
+logged as `INTERNSHIP_VIEW`. Texts are stored as HTML and sanitized by the user interface
+when shown.
+
 ### 4) Notification API
 
 Base URL (host): `http://localhost:3001/notifications`

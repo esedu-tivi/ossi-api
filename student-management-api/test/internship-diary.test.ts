@@ -1,0 +1,173 @@
+// The internship diary (työpäiväkirja): a workday is a worktime entry of the internship,
+// and the job supervisor sees their students' internships and comments on the workdays.
+import { after, before, beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert';
+import supertest from 'supertest';
+import jwt from 'jsonwebtoken';
+import prisma from 'prisma-orm';
+import { startJobSupervisorSession } from 'prisma-orm/job-supervisor-session';
+import app from '../src/app.js';
+import { authAs, createTestUser, deleteTestUsers } from './test-helper.js';
+
+const api = supertest(app);
+const DAY = 24 * 60 * 60 * 1000;
+const day = (offset: number, time = '08:00') => {
+  const date = new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
+  return new Date(`${date}T${time}:00+02:00`).toISOString();
+};
+
+let student: number, otherStudent: number, teacher: number, supervisor: number, otherSupervisor: number;
+let internship: number, otherInternship: number, endedInternship: number;
+let supervisorHeaders: Record<string, string>, otherSupervisorHeaders: Record<string, string>;
+
+const asStudent = () => authAs(student, 'STUDENT');
+const supervisorToken = async (id: number) => {
+  const started = await startJobSupervisorSession(id, 'link');
+  return { Authorization: jwt.sign({ id, type: 'JOB_SUPERVISOR', sessionId: started!.session.id }, 'test-secret') };
+};
+const createWorkday = (body: object, headers = asStudent()) =>
+  api.post('/students/createWorktimeEntry').set(headers).send({ studentId: student, ...body });
+const workday = (offset: number, description = '<p>Asensin työasemia.</p>', start = '08:00', end = '16:00') =>
+  ({ internshipId: internship, entry: { startDate: day(offset, start), endDate: day(offset, end), description } });
+
+before(async () => {
+  student = await createTestUser('STUDENT');
+  otherStudent = await createTestUser('STUDENT');
+  teacher = await createTestUser('TEACHER');
+  supervisor = await createTestUser('JOB_SUPERVISOR');
+  otherSupervisor = await createTestUser('JOB_SUPERVISOR');
+  const create = (studentUserId: number, jobSupervisorUserId: number, start: number, end: number) =>
+    prisma.internship.create({ data: { studentUserId, jobSupervisorUserId, teacherUserId: teacher, startDate: new Date(day(start, '00:00')), endDate: new Date(day(end, '00:00')) } });
+  internship = (await create(student, supervisor, -10, 20)).id;
+  otherInternship = (await create(otherStudent, otherSupervisor, -10, 20)).id;
+  endedInternship = (await create(student, supervisor, -60, -30)).id;
+  supervisorHeaders = await supervisorToken(supervisor);
+  otherSupervisorHeaders = await supervisorToken(otherSupervisor);
+});
+
+beforeEach(async () => {
+  await prisma.worktimeEntries.deleteMany({ where: { studentId: { in: [student, otherStudent] } } });
+});
+
+after(async () => {
+  await prisma.worktimeEntries.deleteMany({ where: { studentId: { in: [student, otherStudent] } } });
+  await prisma.internship.deleteMany({ where: { id: { in: [internship, otherInternship, endedInternship] } } });
+  await prisma.jobSupervisorSession.deleteMany({ where: { userId: { in: [supervisor, otherSupervisor] } } });
+  await prisma.activityLog.deleteMany({ where: { userId: { in: [supervisor, otherSupervisor] } } });
+  await deleteTestUsers([student, otherStudent, teacher, supervisor, otherSupervisor]);
+});
+
+describe('student workdays', () => {
+  test('a workday of the own internship is saved with its HTML', async () => {
+    const response = await createWorkday(workday(-1));
+    assert.strictEqual(response.body.success, true, response.body.message);
+    assert.strictEqual(response.body.entry.internshipId, internship);
+    assert.strictEqual(response.body.entry.description, '<p>Asensin työasemia.</p>');
+  });
+
+  test('a workday must be during the internship', async () => {
+    const response = await createWorkday(workday(25));
+    assert.strictEqual(response.body.status, 400);
+    assert.match(response.body.message, /harjoittelujakson aikana/);
+  });
+
+  test('another student\'s internship is refused', async () => {
+    const response = await createWorkday({ ...workday(-1), internshipId: otherInternship });
+    assert.strictEqual(response.body.status, 400);
+  });
+
+  test('an empty diary text is refused', async () => {
+    const response = await createWorkday(workday(-1, '<p> </p><p>&nbsp;</p>'));
+    assert.strictEqual(response.body.status, 400);
+    assert.match(response.body.message, /Kirjoita kuvaus/);
+  });
+
+  test('the entries can be filtered by internship, and general study time leaves them out', async () => {
+    await createWorkday(workday(-2));
+    await createWorkday({ entry: { startDate: day(-1, '08:00'), endDate: day(-1, '09:00'), description: 'Yleistä' } });
+
+    const ofInternship = await api.get(`/worktime/students/${student}/entries?internshipId=${internship}`).set(asStudent()).expect(200);
+    assert.strictEqual(ofInternship.body.entries.length, 1);
+    assert.strictEqual(ofInternship.body.entries[0].internship.id, internship);
+    assert.deepStrictEqual(ofInternship.body.entries[0].comments, []);
+
+    const general = await api.get(`/worktime/students/${student}/entries?general=true`).set(asStudent()).expect(200);
+    assert.deepStrictEqual(general.body.entries.map((entry: { description: string }) => entry.description), ['Yleistä']);
+  });
+});
+
+describe('job supervisor', () => {
+  test('sees only their own internships that are going on or ended lately, with worktime', async () => {
+    await createWorkday(workday(-2));
+    await createWorkday(workday(-1, '<p>Toinen päivä</p>', '09:00', '12:30'));
+
+    const response = await api.get('/supervisor-access/internships').set(supervisorHeaders).expect(200);
+    assert.strictEqual(response.body.success, true, response.body.message);
+    assert.deepStrictEqual(response.body.internships.map((row: { id: number }) => row.id), [internship]);
+    const [row] = response.body.internships;
+    assert.strictEqual(row.student.id, student);
+    assert.strictEqual(row.totalMinutes, 8 * 60 + 210);
+    assert.strictEqual(row.workdayCount, 2);
+  });
+
+  test('opens an own internship with its workdays, and the view is logged once a minute', async () => {
+    await createWorkday(workday(-1));
+    await prisma.activityLog.deleteMany({ where: { userId: supervisor } });
+
+    const response = await api.get(`/supervisor-access/internships/${internship}`).set(supervisorHeaders).expect(200);
+    assert.strictEqual(response.body.internship.entries.length, 1);
+    assert.strictEqual(response.body.internship.entries[0].description, '<p>Asensin työasemia.</p>');
+    await api.get(`/supervisor-access/internships/${internship}`).set(supervisorHeaders).expect(200);
+
+    const logged = await prisma.activityLog.findMany({ where: { userId: supervisor, action: 'INTERNSHIP_VIEW' } });
+    assert.strictEqual(logged.length, 1);
+    assert.strictEqual(logged[0]!.subjectUserId, student);
+  });
+
+  test('does not open someone else\'s or an old internship', async () => {
+    assert.strictEqual((await api.get(`/supervisor-access/internships/${otherInternship}`).set(supervisorHeaders)).body.status, 404);
+    assert.strictEqual((await api.get(`/supervisor-access/internships/${endedInternship}`).set(supervisorHeaders)).body.status, 404);
+  });
+
+  test('comments on a workday; the student and the teacher see the comment', async () => {
+    const entry = (await createWorkday(workday(-1))).body.entry;
+    const created = await api.post(`/supervisor-access/internships/${internship}/entries/${entry.id}/comments`)
+      .set(supervisorHeaders).send({ content: '<p>Hyvää työtä!</p>' }).expect(200);
+    assert.strictEqual(created.body.success, true, created.body.message);
+    assert.strictEqual(created.body.comment.author.id, supervisor);
+
+    for (const headers of [asStudent(), authAs(teacher, 'TEACHER')]) {
+      const entries = await api.get(`/worktime/students/${student}/entries?internshipId=${internship}`).set(headers).expect(200);
+      assert.strictEqual(entries.body.entries[0].comments[0].content, '<p>Hyvää työtä!</p>');
+    }
+  });
+
+  test('changes and removes only their own comments', async () => {
+    const entry = (await createWorkday(workday(-1))).body.entry;
+    const comment = (await api.post(`/supervisor-access/internships/${internship}/entries/${entry.id}/comments`)
+      .set(supervisorHeaders).send({ content: '<p>Eka</p>' })).body.comment;
+
+    assert.strictEqual((await api.put(`/supervisor-access/comments/${comment.id}`).set(otherSupervisorHeaders).send({ content: '<p>Muutettu</p>' })).body.status, 404);
+    assert.strictEqual((await api.delete(`/supervisor-access/comments/${comment.id}`).set(otherSupervisorHeaders)).body.status, 404);
+
+    const updated = await api.put(`/supervisor-access/comments/${comment.id}`).set(supervisorHeaders).send({ content: '<p>Muutettu</p>' }).expect(200);
+    assert.strictEqual(updated.body.comment.content, '<p>Muutettu</p>');
+    await api.delete(`/supervisor-access/comments/${comment.id}`).set(supervisorHeaders).expect(200);
+    assert.strictEqual(await prisma.internshipDiaryComment.count({ where: { id: comment.id } }), 0);
+  });
+
+  test('cannot comment on a workday of another internship or with an empty text', async () => {
+    const entry = (await createWorkday(workday(-1))).body.entry;
+    assert.strictEqual((await api.post(`/supervisor-access/internships/${internship}/entries/${entry.id}/comments`)
+      .set(supervisorHeaders).send({ content: '<p></p>' })).body.status, 400);
+    assert.strictEqual((await api.post(`/supervisor-access/internships/${otherInternship}/entries/${entry.id}/comments`)
+      .set(otherSupervisorHeaders).send({ content: '<p>Hei</p>' })).body.status, 404);
+  });
+
+  test('removing a workday removes its comments', async () => {
+    const entry = (await createWorkday(workday(-1))).body.entry;
+    await api.post(`/supervisor-access/internships/${internship}/entries/${entry.id}/comments`).set(supervisorHeaders).send({ content: '<p>Hei</p>' });
+    await api.delete('/students/deleteWorktimeEntry').set(asStudent()).send({ id: entry.id }).expect(200);
+    assert.strictEqual(await prisma.internshipDiaryComment.count({ where: { entryId: entry.id } }), 0);
+  });
+});

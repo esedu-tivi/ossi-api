@@ -281,10 +281,15 @@ model WorktimeEntries {
   startDate                  DateTime                    @map("start_date") @db.Timestamptz(6)
   endDate                    DateTime                    @map("end_date") @db.Timestamptz(6)
   description                String?
+  /// A workday of an internship (työpäiväkirja): the description is the diary text, HTML.
+  internshipId               Int?                        @map("internship_id")
   AssignedProjectsForStudent AssignedProjectsForStudent? @relation(fields: [studentId, projectId], references: [studentId, projectId], onDelete: Cascade)
   student                    Student                     @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  internship                 Internship?                 @relation(fields: [internshipId], references: [id], onDelete: SetNull)
+  diaryComments              InternshipDiaryComment[]
 
   @@index([studentId, startDate])
+  @@index([internshipId, startDate])
   @@map("student_worktime_tracker")
 }
 
@@ -352,22 +357,23 @@ model Teacher {
 }
 
 model User {
-  id             Int            @id @default(autoincrement())
-  firstName      String         @map("first_name") @db.VarChar(128)
-  lastName       String         @map("last_name") @db.VarChar(128)
-  email          String         @unique @db.VarChar(128)
-  phoneNumber    String         @map("phone_number") @db.VarChar(128)
-  scope          enumUsersScope
-  archived       Boolean?       @default(false)
-  oid            String         @unique @db.Uuid
-  isSetUp        Boolean        @default(false) @map("is_set_up")
-  jobSupervisors JobSupervisor?
-  students       Student?
-  teachers       Teacher?
-  announcement   NewUserAnnouncement?
-  activities     ActivityLog[]  @relation("ActivityActor")
-  activityAbout  ActivityLog[]  @relation("ActivitySubject")
+  id                    Int                      @id @default(autoincrement())
+  firstName             String                   @map("first_name") @db.VarChar(128)
+  lastName              String                   @map("last_name") @db.VarChar(128)
+  email                 String                   @unique @db.VarChar(128)
+  phoneNumber           String                   @map("phone_number") @db.VarChar(128)
+  scope                 enumUsersScope
+  archived              Boolean?                 @default(false)
+  oid                   String                   @unique @db.Uuid
+  isSetUp               Boolean                  @default(false) @map("is_set_up")
+  jobSupervisors        JobSupervisor?
+  students              Student?
+  teachers              Teacher?
+  announcement          NewUserAnnouncement?
+  activities            ActivityLog[]            @relation("ActivityActor")
+  activityAbout         ActivityLog[]            @relation("ActivitySubject")
   jobSupervisorSessions JobSupervisorSession[]
+  diaryComments         InternshipDiaryComment[] @relation("DiaryCommentAuthor")
 
   @@map("users")
 }
@@ -395,6 +401,23 @@ model Internship {
   qualificationUnit   QualificationUnit?  @relation(fields: [qualificationUnitId], references: [id])
   qualificationUnitId Int?
   studentCompetences  StudentCompetence[]
+  worktimeEntries     WorktimeEntries[]
+}
+
+// A job supervisor's comment on a workday of the internship diary (työpäiväkirja). HTML.
+model InternshipDiaryComment {
+  id        Int             @id @default(autoincrement())
+  entryId   Int             @map("entry_id")
+  entry     WorktimeEntries @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  /// The writer; empty when the user has been removed.
+  authorId  Int?            @map("author_id")
+  author    User?           @relation("DiaryCommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  content   String
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([entryId])
+  @@map("internship_diary_comments")
 }
 
 // A job supervisor's login (harjoittelujakso): a link or a code starts a session of at most
@@ -543,13 +566,13 @@ enum ProjectType {
 /// A question of a quick test or a test. A multiple choice question is answered right when
 /// exactly its right options are chosen; an open one (only in a test, #83) a teacher reviews.
 model QuizQuestion {
-  id        Int                  @id @default(autoincrement())
-  projectId Int                  @map("project_id")
-  orderIndex Int                 @map("order_index")
-  type      QuizQuestionType     @default(CHOICE)
-  text      String
-  project   QualificationProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  options   QuizOption[]
+  id         Int                  @id @default(autoincrement())
+  projectId  Int                  @map("project_id")
+  orderIndex Int                  @map("order_index")
+  type       QuizQuestionType     @default(CHOICE)
+  text       String
+  project    QualificationProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  options    QuizOption[]
 
   @@index([projectId])
   @@map("quiz_questions")
