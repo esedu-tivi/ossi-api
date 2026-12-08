@@ -37,20 +37,56 @@ const parseDate = (value: unknown, name: string) => {
     return date;
 };
 
+/** The longest diary text of a workday, HTML included. */
+export const MAX_DIARY_LENGTH = 20_000;
+
+/** The text of HTML without tags, to tell whether something was written. */
+export const htmlText = (html: string) =>
+    html.replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ").trim();
+
+/** A day of an internship (työpäiväkirja): the student's own internship, during it. */
+async function checkInternshipDay(studentId: number, internshipId: number, startDate: Date) {
+    const internship = await prisma.internship.findUnique({
+        where: { id: internshipId },
+        select: { studentUserId: true, startDate: true, endDate: true },
+    });
+    if (!internship || internship.studentUserId !== studentId) {
+        throw new HttpError(400, "Työpäivän voi kirjata vain omaan harjoittelujaksoon.");
+    }
+    const day = finnishDate(startDate);
+    const first = internship.startDate ? finnishDate(internship.startDate) : null;
+    const last = internship.endDate ? finnishDate(internship.endDate) : null;
+    if ((first && day < first) || (last && day > last)) {
+        const format = (date: Date | null) => date ? date.toLocaleDateString("fi-FI", { timeZone: TIME_ZONE }) : "";
+        throw new HttpError(400, `Työpäivän pitää olla harjoittelujakson aikana (${format(internship.startDate)}–${format(internship.endDate)}).`);
+    }
+}
+
 /**
  * Checks an entry and returns it ready to save. Throws an HttpError when the times are
  * wrong, the entry overlaps another entry of the student, or the project is not open.
  * excludeId: the entry being changed, which does not overlap itself.
+ * internshipId: a workday of the internship diary; its description is HTML.
  */
-export async function checkWorktimeEntry(studentId: number, projectId: number | null, entry: { startDate?: unknown, endDate?: unknown, description?: unknown }, excludeId?: number) {
+export async function checkWorktimeEntry(studentId: number, projectId: number | null, entry: { startDate?: unknown, endDate?: unknown, description?: unknown }, excludeId?: number, internshipId: number | null = null) {
     const startDate = parseDate(entry.startDate, "aloitusaika");
     const endDate = parseDate(entry.endDate, "lopetusaika");
     if (endDate <= startDate) {
         throw new HttpError(400, "Lopetusajan pitää olla aloitusajan jälkeen.");
     }
     const description = typeof entry.description === "string" ? entry.description.trim() : "";
-    if (!description) {
+    if (!(internshipId != null ? htmlText(description) : description)) {
         throw new HttpError(400, "Kirjoita kuvaus siitä, mitä teit.");
+    }
+    if (description.length > MAX_DIARY_LENGTH) {
+        throw new HttpError(400, "Kuvaus on liian pitkä.");
+    }
+
+    if (internshipId != null) {
+        if (projectId != null) {
+            throw new HttpError(400, "Harjoittelujakson työpäivä ei voi kuulua projektiin.");
+        }
+        await checkInternshipDay(studentId, internshipId, startDate);
     }
 
     if (projectId != null) {
@@ -76,7 +112,7 @@ export async function checkWorktimeEntry(studentId: number, projectId: number | 
         throw new HttpError(400, `Kirjaus menee päällekkäin aiemman kirjauksen kanssa (${day} klo ${time(overlapping.startDate)}–${time(overlapping.endDate)}).`);
     }
 
-    return { studentId, projectId, startDate, endDate, description };
+    return { studentId, projectId, internshipId, startDate, endDate, description };
 }
 
 /**

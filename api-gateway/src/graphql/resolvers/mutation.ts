@@ -215,6 +215,15 @@ const requestJobSupervisorCode = async (_: unknown, args: { email: string }) =>
 const verifyJobSupervisorCode = async (_: unknown, args: { email: string, code: string }) =>
     postToMagicLinkApi("/code/verify", { email: args.email, code: args.code });
 
+const createDiaryComment = async (_: unknown, args: { internshipId: string, entryId: string, content: string }, context) =>
+    context.dataSources.studentManagementAPI.createDiaryComment(args.internshipId, args.entryId, args.content);
+
+const updateDiaryComment = async (_: unknown, args: { id: string, content: string }, context) =>
+    context.dataSources.studentManagementAPI.updateDiaryComment(args.id, args.content);
+
+const deleteDiaryComment = async (_: unknown, args: { id: string }, context) =>
+    context.dataSources.studentManagementAPI.deleteDiaryComment(args.id);
+
 const revokeJobSupervisorAccess = async (_: unknown, args: { jobSupervisorId: string }, context) => {
     const data = await postToMagicLinkApi("/revoke", { jobSupervisorId: args.jobSupervisorId, teacherId: context.user?.id });
     return { status: 200, success: true, revokedSessions: data.revokedSessions };
@@ -282,6 +291,9 @@ export const Mutation = {
     requestJobSupervisorCode,
     verifyJobSupervisorCode,
     revokeJobSupervisorAccess,
+    createDiaryComment,
+    updateDiaryComment,
+    deleteDiaryComment,
     setUpStudent,
     createProject,
     createPart,
