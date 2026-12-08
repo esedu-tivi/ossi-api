@@ -1,5 +1,6 @@
 // The internship diary (työpäiväkirja): a workday is a worktime entry of the internship,
-// and the job supervisor sees their students' internships and comments on the workdays.
+// and the job supervisor sees their students' internships, comments on the workdays and
+// approves or rejects them.
 import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert';
 import supertest from 'supertest';
@@ -236,5 +237,107 @@ describe('reminder of workdays not written', () => {
       await prisma.internship.delete({ where: { id: own.id } });
       await deleteTestUsers([third]);
     }
+  });
+});
+
+describe('review of workdays', () => {
+  const review = (entryId: number, body: object, headers = supervisorHeaders, internshipId = internship) =>
+    api.put(`/supervisor-access/internships/${internshipId}/entries/${entryId}/review`).set(headers).send(body);
+  const approveAll = (entryIds: unknown, headers = supervisorHeaders, internshipId = internship) =>
+    api.post(`/supervisor-access/internships/${internshipId}/approve-all`).set(headers).send({ entryIds });
+  const update = (id: number, description: string) => api.put('/students/updateWorktimeEntry').set(asStudent())
+    .send({ id, entry: { startDate: day(-1, '08:00'), endDate: day(-1, '15:00'), description } });
+  const studentEntries = async () =>
+    (await api.get(`/worktime/students/${student}/entries?internshipId=${internship}`).set(asStudent()).expect(200)).body.entries;
+
+  test('an approved workday shows who approved it, and the student can no longer change it', async () => {
+    const entry = (await createWorkday(workday(-1))).body.entry;
+    const response = await review(entry.id, { status: 'APPROVED' }).expect(200);
+    assert.strictEqual(response.body.success, true, response.body.message);
+    assert.strictEqual(response.body.entry.reviewStatus, 'APPROVED');
+    assert.strictEqual(response.body.entry.reviewedBy.id, supervisor);
+
+    const [seen] = await studentEntries();
+    assert.strictEqual(seen.reviewStatus, 'APPROVED');
+    assert.strictEqual(seen.reviewedBy.id, supervisor);
+    assert.ok(seen.reviewedAt);
+
+    const changed = await update(entry.id, '<p>Muutettu</p>');
+    assert.strictEqual(changed.body.status, 400);
+    assert.match(changed.body.message, /hyväksymää työpäivää/);
+    assert.strictEqual((await api.delete('/students/deleteWorktimeEntry').set(asStudent()).send({ id: entry.id })).body.status, 400);
+
+    // Undone, the workday can be changed again.
+    const undone = await review(entry.id, { status: null }).expect(200);
+    assert.strictEqual(undone.body.entry.reviewStatus, null);
+    assert.strictEqual(undone.body.entry.reviewedBy, null);
+    assert.strictEqual((await update(entry.id, '<p>Muutettu</p>')).body.success, true);
+  });
+
+  test('a rejection needs a reason, which is a comment; a changed rejected workday waits again', async () => {
+    const entry = (await createWorkday(workday(-1))).body.entry;
+    assert.strictEqual((await review(entry.id, { status: 'REJECTED' })).body.status, 400);
+    assert.strictEqual((await review(entry.id, { status: 'REJECTED', comment: '<p> </p>' })).body.status, 400);
+
+    const rejected = await review(entry.id, { status: 'REJECTED', comment: '<p>Kellonajat eivät täsmää.</p>' }).expect(200);
+    assert.strictEqual(rejected.body.entry.reviewStatus, 'REJECTED');
+    assert.deepStrictEqual(rejected.body.entry.comments.map((c: { content: string }) => c.content), ['<p>Kellonajat eivät täsmää.</p>']);
+
+    assert.strictEqual((await update(entry.id, '<p>Korjattu</p>')).body.success, true);
+    const [seen] = await studentEntries();
+    assert.strictEqual(seen.reviewStatus, null);
+    assert.strictEqual(seen.reviewedBy, null);
+    assert.strictEqual(seen.comments.length, 1);
+  });
+
+  test('an unknown decision, someone else\'s internship or a workday of another is refused', async () => {
+    const entry = (await createWorkday(workday(-1))).body.entry;
+    assert.strictEqual((await review(entry.id, { status: 'OK' })).body.status, 400);
+    assert.strictEqual((await review(entry.id, { status: 'APPROVED' }, otherSupervisorHeaders)).body.status, 404);
+    assert.strictEqual((await review(entry.id, { status: 'APPROVED' }, otherSupervisorHeaders, otherInternship)).body.status, 404);
+    assert.strictEqual((await prisma.worktimeEntries.findUnique({ where: { id: entry.id } }))!.reviewStatus, null);
+  });
+
+  test('approving all approves the unreviewed workdays the supervisor saw, nothing else', async () => {
+    const first = (await createWorkday(workday(-3))).body.entry;
+    const second = (await createWorkday(workday(-2))).body.entry;
+    const rejected = (await createWorkday(workday(-1))).body.entry;
+    const notSeen = (await createWorkday(workday(0, undefined, '07:00', '08:00'))).body.entry;
+    const othersEntry = (await api.post('/students/createWorktimeEntry').set(authAs(otherStudent, 'STUDENT')).send({
+      studentId: otherStudent, internshipId: otherInternship,
+      entry: { startDate: day(-1, '08:00'), endDate: day(-1, '16:00'), description: '<p>Toisen</p>' },
+    })).body.entry;
+    await review(rejected.id, { status: 'REJECTED', comment: '<p>Ei näin.</p>' }).expect(200);
+
+    let [row] = (await api.get('/supervisor-access/internships').set(supervisorHeaders).expect(200)).body.internships;
+    assert.strictEqual(row.unreviewedCount, 3);
+
+    assert.strictEqual((await approveAll([])).body.status, 400);
+    assert.strictEqual((await approveAll('kaikki')).body.status, 400);
+    assert.strictEqual((await approveAll([first.id], otherSupervisorHeaders)).body.status, 404);
+
+    const response = await approveAll([first.id, second.id, rejected.id, othersEntry.id]).expect(200);
+    assert.strictEqual(response.body.approved, 2);
+
+    const status = async (id: number) => (await prisma.worktimeEntries.findUnique({ where: { id } }))!.reviewStatus;
+    assert.strictEqual(await status(first.id), 'APPROVED');
+    assert.strictEqual(await status(second.id), 'APPROVED');
+    assert.strictEqual(await status(rejected.id), 'REJECTED');
+    assert.strictEqual(await status(notSeen.id), null);
+    assert.strictEqual(await status(othersEntry.id), null);
+
+    [row] = (await api.get('/supervisor-access/internships').set(supervisorHeaders).expect(200)).body.internships;
+    assert.strictEqual(row.unreviewedCount, 1);
+
+    const logged = await prisma.activityLog.findMany({ where: { userId: supervisor, action: 'INTERNSHIP_WORKDAY_REVIEW' }, orderBy: { id: 'desc' }, take: 1 });
+    assert.strictEqual((logged[0].details as { approved: number }).approved, 2);
+  });
+
+  test('the notification of a rejection tells to read the reason in the diary', () => {
+    const { notification } = diaryCommentNotification({
+      studentId: 1, internshipId: 2, entryId: 3, entryDate: new Date('2026-12-07T06:00:00Z'),
+      supervisor: { firstName: 'Maija', lastName: 'Ohjaaja' }, workplaceName: 'Yritys Oy', rejected: true,
+    });
+    assert.strictEqual(notification.message, 'Työpaikkaohjaaja Maija Ohjaaja hylkäsi työpäiväsi 7.12.2026. Katso syy työpäiväkirjasta.');
   });
 });

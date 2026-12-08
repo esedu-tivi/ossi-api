@@ -4,7 +4,7 @@
 //   GET /worktime/students/:id/entries?from=&to=&projectId=&general=&internshipId=
 //                                                                      entries, newest first; a workday
 //                                                                      of an internship has its diary
-//                                                                      comments
+//                                                                      comments and review
 //   GET /worktime/students/:id/reminders                               open projects without worktime, and
 //                                                                      internships going on without workdays
 //   PUT /worktime/students/:id/reminder-days   { days }                the student's reminder limit (teacher)
@@ -15,7 +15,7 @@ import { HttpError } from "../classes/HttpError.js";
 import { parseId } from "../utils/middleware.js";
 import { assertCanActForStudent, getRequester } from "../utils/requester.js";
 import { durationMinutes, internshipReminders, weekdaysBetween } from "../utils/worktime.js";
-import { diaryCommentInclude, toDiaryComment } from "../utils/internship-diary.js";
+import { diaryCommentInclude, reviewedBySelect, toDiaryComment, toWorkdayReview } from "../utils/internship-diary.js";
 import type { RequestWithId } from "../types.js";
 
 const router = express.Router();
@@ -58,12 +58,14 @@ router.get("/students/:id/entries", parseId, async (req: RequestWithId, res, nex
                 AssignedProjectsForStudent: { select: { qualificationProjects: { select: { id: true, name: true } } } },
                 internship: { select: { id: true, workplace: { select: { name: true } } } },
                 diaryComments: diaryCommentInclude,
+                reviewedBy: reviewedBySelect,
             },
             orderBy: { startDate: "desc" },
         });
 
-        const rows = entries.map(({ AssignedProjectsForStudent, internship, diaryComments, ...entry }) => ({
+        const rows = entries.map(({ AssignedProjectsForStudent, internship, diaryComments, reviewedBy, ...entry }) => ({
             ...entry,
+            ...toWorkdayReview({ ...entry, reviewedBy }),
             durationMinutes: durationMinutes(entry),
             project: AssignedProjectsForStudent?.qualificationProjects ?? null,
             internship: internship ? { id: internship.id, workplaceName: internship.workplace?.name ?? null } : null,

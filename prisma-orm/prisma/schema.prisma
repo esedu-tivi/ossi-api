@@ -283,6 +283,13 @@ model WorktimeEntries {
   description                String?
   /// A workday of an internship (työpäiväkirja): the description is the diary text, HTML.
   internshipId               Int?                        @map("internship_id")
+  /// The job supervisor's decision on a workday of an internship; empty = not reviewed yet.
+  /// An approved workday cannot be changed; changing a rejected one makes it unreviewed again.
+  reviewStatus               WorkdayReviewStatus?        @map("review_status")
+  reviewedAt                 DateTime?                   @map("reviewed_at") @db.Timestamptz(6)
+  /// Who reviewed; empty when the user has been removed.
+  reviewedById               Int?                        @map("reviewed_by_id")
+  reviewedBy                 User?                       @relation("WorkdayReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   AssignedProjectsForStudent AssignedProjectsForStudent? @relation(fields: [studentId, projectId], references: [studentId, projectId], onDelete: Cascade)
   student                    Student                     @relation(fields: [studentId], references: [userId], onDelete: Cascade)
   internship                 Internship?                 @relation(fields: [internshipId], references: [id], onDelete: SetNull)
@@ -374,6 +381,7 @@ model User {
   activityAbout         ActivityLog[]            @relation("ActivitySubject")
   jobSupervisorSessions JobSupervisorSession[]
   diaryComments         InternshipDiaryComment[] @relation("DiaryCommentAuthor")
+  reviewedWorkdays      WorktimeEntries[]        @relation("WorkdayReviewer")
 
   @@map("users")
 }
@@ -470,6 +478,14 @@ enum enumStudentsQualificationCompletion {
   PARTIAL_COMPLETION @map("PARTIAL_COMPLETION")
 
   @@map("enum_students_qualification_completion")
+}
+
+/// A job supervisor's decision on a workday of the internship diary.
+enum WorkdayReviewStatus {
+  APPROVED
+  REJECTED
+
+  @@map("workday_review_status")
 }
 
 enum enumUsersScope {

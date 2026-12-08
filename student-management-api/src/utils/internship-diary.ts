@@ -1,12 +1,37 @@
 // The internship diary (työpäiväkirja): a workday is a worktime entry of the internship,
-// and its description is the diary text. The job supervisor can comment on the workdays.
-// Texts are HTML; the user interface sanitizes them when shown.
+// and its description is the diary text. The job supervisor can comment on the workdays
+// and approve or reject them. Texts are HTML; the user interface sanitizes them when shown.
 
 import { ACCESS_AFTER_END_MS } from "prisma-orm/job-supervisor-session";
 import { HttpError } from "../classes/HttpError.js";
 import { htmlText } from "./worktime.js";
 
 export const MAX_COMMENT_LENGTH = 5_000;
+/** At most this many workdays are approved at once. */
+export const MAX_APPROVE_ALL = 1_000;
+
+export const REVIEW_STATUSES = ["APPROVED", "REJECTED"] as const;
+export type ReviewStatus = typeof REVIEW_STATUSES[number];
+
+/** The decision asked for: approved, rejected, or null to undo the decision. */
+export function parseReviewStatus(value: unknown): ReviewStatus | null {
+    if (value === null) return null;
+    if (typeof value === "string" && (REVIEW_STATUSES as readonly string[]).includes(value)) return value as ReviewStatus;
+    throw new HttpError(400, "Virheellinen hyväksyntä.");
+}
+
+/** Who reviewed a workday, for the select of an entry. */
+export const reviewedBySelect = { select: { id: true, firstName: true, lastName: true } };
+
+/** The review of a workday: null fields when not reviewed yet. */
+export const toWorkdayReview = (entry: {
+    reviewStatus: ReviewStatus | null, reviewedAt: Date | null,
+    reviewedBy?: { id: number, firstName: string, lastName: string } | null,
+}) => ({
+    reviewStatus: entry.reviewStatus,
+    reviewedAt: entry.reviewedAt,
+    reviewedBy: entry.reviewedBy ?? null,
+});
 
 /** The comments of an entry, oldest first, with their writer. */
 export const diaryCommentInclude = {
@@ -45,12 +70,14 @@ export const supervisorInternshipsWhere = (userId: number, now = new Date()) => 
 const TIME_ZONE = "Europe/Helsinki";
 
 /**
- * The notification the student gets when the job supervisor comments on a workday. Only
- * who commented and which day: the comment itself is read on the diary page.
+ * The notification the student gets when the job supervisor comments on a workday, or
+ * rejects it with a reason (a comment). Only who and which day: the comment itself is
+ * read on the diary page.
  */
 export const diaryCommentNotification = (comment: {
     studentId: number, internshipId: number, entryId: number, entryDate: Date,
     supervisor: { firstName: string, lastName: string }, workplaceName: string | null,
+    rejected?: boolean,
 }) => {
     const supervisorName = `${comment.supervisor.firstName} ${comment.supervisor.lastName}`;
     const day = comment.entryDate.toLocaleDateString("fi-FI", { timeZone: TIME_ZONE });
@@ -63,7 +90,9 @@ export const diaryCommentNotification = (comment: {
             entryDate: comment.entryDate,
             supervisorName,
             workplaceName: comment.workplaceName,
-            message: `Työpaikkaohjaaja ${supervisorName} kommentoi työpäivääsi ${day}.`,
+            message: comment.rejected
+                ? `Työpaikkaohjaaja ${supervisorName} hylkäsi työpäiväsi ${day}. Katso syy työpäiväkirjasta.`
+                : `Työpaikkaohjaaja ${supervisorName} kommentoi työpäivääsi ${day}.`,
         },
     };
 };

@@ -21,6 +21,7 @@ OSSI tallentaa toimintalokiin, kuka teki mitä ja milloin (#93). Lokin avulla n�
 | `STAFF_APPROVE`, `STAFF_ROLE_CHANGE`, `STAFF_ARCHIVE`, `STAFF_RESTORE` | SMA | vanha ja uusi rooli |
 | `PROJECT_VIEW`, `THEME_VIEW` | front (`logView`) | ei lisätietoja; sama näkymä kirjataan enintään kerran minuutissa |
 | `INTERNSHIP_VIEW` | SMA | `internshipId`; työpaikkaohjaaja avasi opiskelijan harjoittelujakson, enintään kerran minuutissa |
+| `INTERNSHIP_WORKDAY_REVIEW` | SMA | `internshipId`, `entryIds`, `status` (`APPROVED`, `REJECTED` tai `null` = päätös peruttu) ja kaikkien hyväksynnässä `approved`; työpaikkaohjaaja hyväksyi tai hylkäsi työpäiviä |
 
 Merkinnässä on aina toiminto ja aika. Lisäksi siinä voi olla:
 

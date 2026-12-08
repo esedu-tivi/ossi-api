@@ -713,6 +713,20 @@ class StudentManagementAPI extends RESTDataSource {
         return this.delete(this.baseURL + `/supervisor-access/comments/${encodeURIComponent(id)}`)
     }
 
+    async reviewWorkday(internshipId: string, entryId: string, status: string | null, comment?: string | null) {
+        return this.put(
+            this.baseURL + `/supervisor-access/internships/${encodeURIComponent(internshipId)}/entries/${encodeURIComponent(entryId)}/review`,
+            { body: { status, comment: comment ?? null } }
+        )
+    }
+
+    async approveWorkdays(internshipId: string, entryIds: string[]) {
+        return this.post(
+            this.baseURL + `/supervisor-access/internships/${encodeURIComponent(internshipId)}/approve-all`,
+            { body: { entryIds } }
+        )
+    }
+
     async getJobSupervisor(jobSupervisorId: string) {
         return this.get(
             this.baseURL + `/jobSupervisor/${jobSupervisorId}`

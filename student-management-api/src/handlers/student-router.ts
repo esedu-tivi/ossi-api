@@ -666,7 +666,11 @@ router.put("/updateWorktimeEntry", async (req, res, next) => {
         const { startDate, endDate, description } = await checkWorktimeEntry(current.studentId, current.projectId, entry, current.id, current.internshipId)
         const updated = await prisma.worktimeEntries.update({
             where: { id: current.id },
-            data: { startDate, endDate, description },
+            // A rejected workday that is changed waits for the job supervisor again.
+            data: {
+                startDate, endDate, description,
+                ...(current.reviewStatus === "REJECTED" ? { reviewStatus: null, reviewedAt: null, reviewedById: null } : {}),
+            },
         })
 
         res.json({
