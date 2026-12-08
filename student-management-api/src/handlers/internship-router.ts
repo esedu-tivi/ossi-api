@@ -3,6 +3,7 @@ import prisma, { type Internship } from "prisma-orm";
 import { parseId } from "../utils/middleware.js";
 import type { RequestWithId } from "../types.js";
 import { checkIds, NeededType } from "../utils/checkIds.js";
+import { assertCanActForStudent, getRequester } from "../utils/requester.js";
 
 const router = express();
 
@@ -15,8 +16,10 @@ const parseOptionalDate = (value: unknown) => {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
+// A student's internships: for a teacher, or for the student themselves.
 router.get("/:id", parseId, async (req: RequestWithId, res, next) => {
   try {
+    assertCanActForStudent(getRequester(req), req.id)
     const internships = await prisma.internship.findMany({
       where: { studentUserId: req.id },
       include: {
@@ -48,12 +51,14 @@ router.get("/:id", parseId, async (req: RequestWithId, res, next) => {
           firstName: internship.jobSupervisor.users.firstName || null,
           lastName: internship.jobSupervisor.users.lastName || null,
           email: internship.jobSupervisor.users.email || null,
+          phoneNumber: internship.jobSupervisor.users.phoneNumber || null,
         } : null,
       } : null,
       teacher: internship.teacher ? {
         id: internship.teacher.users.id || null,
         firstName: internship.teacher.users.firstName || null,
         lastName: internship.teacher.users.lastName || null,
+        email: internship.teacher.users.email || null,
       } : null,
       qualificationUnit: internship.qualificationUnit ? {
         id: internship.qualificationUnit.id || null,
