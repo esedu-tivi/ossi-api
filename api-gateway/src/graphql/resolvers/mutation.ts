@@ -192,23 +192,59 @@ const deleteWorktimeEntry = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.deleteWorktimeEntry(args)
 }
 
-const requestMagicLink = async (parent, args, context, info) => {
-    const response = await axios.post(
-        process.env.INTERNAL_AUTH_API_URL + "/auth/magic-link/request", args
-    );
-    return response.data;
-}
-
-const verifyMagicLink = async (_: unknown, args: { id: string, token: string }) => {
+// Job supervisor login (harjoittelujakso): auth-api keeps the links, codes and sessions.
+const postToMagicLinkApi = async (path: string, body: object): Promise<any> => {
     try {
-        const response = await axios.post(
-            process.env.INTERNAL_AUTH_API_URL + "/auth/magic-link/verify", args
-        );
+        const response = await axios.post(process.env.INTERNAL_AUTH_API_URL + "/auth/magic-link" + path, body);
         return response.data;
     } catch (error: any) {
         const message = error.response?.data?.error || "Unknown error";
         throw new Error(message);
     }
+};
+
+const requestMagicLink = async (_: unknown, args: { email: string }, context) =>
+    postToMagicLinkApi("/request", { email: args.email, teacherId: context.user?.id });
+
+const verifyMagicLink = async (_: unknown, args: { id: string, token: string }) =>
+    postToMagicLinkApi("/verify", { id: args.id, token: args.token });
+
+const requestJobSupervisorCode = async (_: unknown, args: { email: string }) =>
+    postToMagicLinkApi("/code/request", { email: args.email });
+
+const verifyJobSupervisorCode = async (_: unknown, args: { email: string, code: string }) =>
+    postToMagicLinkApi("/code/verify", { email: args.email, code: args.code });
+
+const createDiaryComment = async (_: unknown, args: { internshipId: string, entryId: string, content: string }, context) =>
+    context.dataSources.studentManagementAPI.createDiaryComment(args.internshipId, args.entryId, args.content);
+
+const updateDiaryComment = async (_: unknown, args: { id: string, content: string }, context) =>
+    context.dataSources.studentManagementAPI.updateDiaryComment(args.id, args.content);
+
+const deleteDiaryComment = async (_: unknown, args: { id: string }, context) =>
+    context.dataSources.studentManagementAPI.deleteDiaryComment(args.id);
+
+const createTeacherDiaryComment = async (_: unknown, args: { internshipId: string, entryId: string, content: string }, context) =>
+    context.dataSources.studentManagementAPI.createTeacherDiaryComment(args.internshipId, args.entryId, args.content);
+
+const updateTeacherDiaryComment = async (_: unknown, args: { id: string, content: string }, context) =>
+    context.dataSources.studentManagementAPI.updateTeacherDiaryComment(args.id, args.content);
+
+const deleteTeacherDiaryComment = async (_: unknown, args: { id: string }, context) =>
+    context.dataSources.studentManagementAPI.deleteTeacherDiaryComment(args.id);
+
+const reviewWorkday = async (_: unknown, args: { internshipId: string, entryId: string, status?: string | null, comment?: string | null }, context) =>
+    context.dataSources.studentManagementAPI.reviewWorkday(args.internshipId, args.entryId, args.status ?? null, args.comment);
+
+const setCompetenceObservation = async (_: unknown, args: { internshipId: string, competenceId: string, demonstrated: boolean, comment?: string | null }, context) =>
+    context.dataSources.studentManagementAPI.setCompetenceObservation(args.internshipId, args.competenceId, args.demonstrated, args.comment ?? null);
+
+const approveWorkdays = async (_: unknown, args: { internshipId: string, entryIds: string[] }, context) =>
+    context.dataSources.studentManagementAPI.approveWorkdays(args.internshipId, args.entryIds);
+
+const revokeJobSupervisorAccess = async (_: unknown, args: { jobSupervisorId: string }, context) => {
+    const data = await postToMagicLinkApi("/revoke", { jobSupervisorId: args.jobSupervisorId, teacherId: context.user?.id });
+    return { status: 200, success: true, revokedSessions: data.revokedSessions };
 };
 
 const markNotificationAsRead = async (parent, args, context, info) => {
@@ -270,6 +306,18 @@ export const Mutation = {
     unassignQualificationUnitFromStudent,
     requestMagicLink,
     verifyMagicLink,
+    requestJobSupervisorCode,
+    verifyJobSupervisorCode,
+    revokeJobSupervisorAccess,
+    createDiaryComment,
+    updateDiaryComment,
+    deleteDiaryComment,
+    reviewWorkday,
+    createTeacherDiaryComment,
+    updateTeacherDiaryComment,
+    deleteTeacherDiaryComment,
+    approveWorkdays,
+    setCompetenceObservation,
     setUpStudent,
     createProject,
     createPart,

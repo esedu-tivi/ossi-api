@@ -4,6 +4,7 @@ const newLocal = `#graphql
     directive @authenticated on FIELD_DEFINITION
     directive @authenticatedAsTeacher on FIELD_DEFINITION
     directive @authenticatedAsStudent on FIELD_DEFINITION
+    directive @authenticatedAsJobSupervisor on FIELD_DEFINITION
 
 
     # --- Enums ---
@@ -456,6 +457,180 @@ const newLocal = `#graphql
         "The project of the entry; empty for general study time. Given by worktimeEntries."
         project: WorktimeProject
         durationMinutes: Int
+        "A workday of an internship (työpäiväkirja); the description is then the diary text, HTML."
+        internshipId: ID
+        "Given by worktimeEntries."
+        internship: WorktimeInternship
+        "The job supervisor's comments on a workday, oldest first. Given by worktimeEntries."
+        comments: [DiaryComment!]
+        "The job supervisor's decision on a workday of an internship; empty = not reviewed yet."
+        reviewStatus: WorkdayReviewStatus
+        reviewedAt: DateTime
+        "Empty when not reviewed or the reviewer has been removed."
+        reviewedBy: DiaryCommentAuthor
+    }
+
+    "An approved workday cannot be changed; changing a rejected one makes it unreviewed again."
+    enum WorkdayReviewStatus {
+        APPROVED
+        REJECTED
+    }
+
+    type WorktimeInternship {
+        id: ID!
+        workplaceName: String
+    }
+
+    "A comment on a workday of the internship diary. The content is HTML."
+    type DiaryComment {
+        id: ID!
+        content: String!
+        createdAt: DateTime!
+        updatedAt: DateTime!
+        "Empty when the writer has been removed."
+        author: DiaryCommentAuthor
+    }
+
+    type DiaryCommentAuthor {
+        id: ID!
+        firstName: String!
+        lastName: String!
+        "Of a diary comment's writer: JOB_SUPERVISOR or TEACHER. Empty elsewhere."
+        role: String
+    }
+
+    type DiaryCommentResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        comment: DiaryComment
+    }
+
+    type SupervisorPerson {
+        id: ID!
+        firstName: String!
+        lastName: String!
+        email: String
+    }
+
+    type SupervisorWorkplace {
+        id: ID!
+        name: String!
+    }
+
+    type SupervisorQualificationUnit {
+        id: ID!
+        name: String!
+    }
+
+    "A workday of the internship diary, as the job supervisor sees it."
+    type SupervisorWorkday {
+        id: ID!
+        startDate: DateTime!
+        endDate: DateTime!
+        "The diary text, HTML."
+        description: String
+        durationMinutes: Int!
+        "Empty = not reviewed yet."
+        reviewStatus: WorkdayReviewStatus
+        reviewedAt: DateTime
+        reviewedBy: DiaryCommentAuthor
+        comments: [DiaryComment!]!
+    }
+
+    type SupervisorWorkdayResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        entry: SupervisorWorkday
+    }
+
+    type ApproveWorkdaysResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        "How many workdays were approved."
+        approved: Int
+    }
+
+    "An internship of a student the job supervisor supervises."
+    type SupervisorInternship {
+        id: ID!
+        startDate: DateTime
+        endDate: DateTime
+        info: String
+        student: SupervisorPerson
+        teacher: SupervisorPerson
+        workplace: SupervisorWorkplace
+        qualificationUnit: SupervisorQualificationUnit
+        totalMinutes: Int!
+        workdayCount: Int!
+        "Workdays the job supervisor has not approved or rejected yet."
+        unreviewedCount: Int!
+        lastEntryAt: DateTime
+        "Newest first. Given by supervisorInternship."
+        entries: [SupervisorWorkday!]
+    }
+
+    "CURRENT from the first to the last day (in Finland), UPCOMING before it (also without dates), ENDED after it."
+    enum InternshipStatus {
+        CURRENT
+        UPCOMING
+        ENDED
+    }
+
+    type InternshipOverviewStudent {
+        id: ID!
+        firstName: String!
+        lastName: String!
+        groupName: String
+    }
+
+    type InternshipOverviewJobSupervisor {
+        id: ID!
+        firstName: String!
+        lastName: String!
+        email: String
+        phoneNumber: String
+    }
+
+    "An internship in the list of all internships, for teachers."
+    type InternshipOverview {
+        id: ID!
+        startDate: DateTime
+        endDate: DateTime
+        status: InternshipStatus!
+        student: InternshipOverviewStudent
+        workplace: SupervisorWorkplace
+        jobSupervisor: InternshipOverviewJobSupervisor
+        teacher: SupervisorPerson
+        qualificationUnit: SupervisorQualificationUnit
+        workdayCount: Int!
+        "Workdays the job supervisor has not approved or rejected yet."
+        unreviewedCount: Int!
+        lastEntryAt: DateTime
+    }
+
+    type AllInternshipsResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        "Newest first."
+        internships: [InternshipOverview!]
+    }
+
+    type SupervisorInternshipsResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        internships: [SupervisorInternship!]
+    }
+
+    type SupervisorInternshipResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        internship: SupervisorInternship
     }
 
     type WorktimeProject {
@@ -511,6 +686,15 @@ const newLocal = `#graphql
         weekdaysWithoutWorktime: Int!
     }
 
+    "An internship going on without a workday in the diary for some weekdays."
+    type WorktimeReminderInternship {
+        internshipId: ID!
+        workplaceName: String
+        "The end of the last workday; empty when there is none."
+        lastEntryAt: DateTime
+        weekdaysWithoutWorktime: Int!
+    }
+
     type WorktimeRemindersResponse {
         success: Boolean!
         status: Int!
@@ -518,6 +702,7 @@ const newLocal = `#graphql
         "After how many weekdays the student is reminded; 0 or empty = no reminder."
         reminderDays: Int
         projects: [WorktimeReminderProject!]
+        internships: [WorktimeReminderInternship!]
     }
 
     type WorktimeReminderDaysResponse {
@@ -657,6 +842,89 @@ const newLocal = `#graphql
         message: String
         competences: [StudentCompetence!]
         unitCompletions: [StudentUnitCompletion!]
+        "The job supervisors' observations of the osaamiset in the student's internships, newest first."
+        observations: [CompetenceObservation!]
+    }
+
+    "A job supervisor's observation of an osaaminen in an internship. Not an acknowledgement: a teacher acknowledges the osaaminen."
+    type CompetenceObservation {
+        competenceRequirementId: ID!
+        internshipId: ID!
+        "Shown at work."
+        demonstrated: Boolean!
+        "HTML."
+        comment: String
+        "Empty when the writer has been removed."
+        author: DiaryCommentAuthor
+        "Given with studentCompetences."
+        workplaceName: String
+        createdAt: DateTime!
+        updatedAt: DateTime!
+    }
+
+    "How and when the student gained an osaaminen, as the job supervisor sees it (not the grounds)."
+    type SupervisorCompetenceAcknowledgement {
+        method: CompetenceMethod!
+        acknowledgedAt: DateTime!
+        "Gained in this internship."
+        thisInternship: Boolean!
+    }
+
+    type SupervisorCompetence {
+        id: ID!
+        description: String
+        "Empty when not gained yet."
+        acknowledgement: SupervisorCompetenceAcknowledgement
+        "This internship's observation; empty when none."
+        observation: CompetenceObservation
+    }
+
+    type SupervisorCompetenceGroup {
+        id: ID!
+        title: String
+        requirements: [SupervisorCompetence!]!
+    }
+
+    type SupervisorPeruste {
+        "The ePerusteet id of the peruste."
+        id: ID!
+        name: String
+    }
+
+    type SupervisorCompetenceUnit {
+        id: ID!
+        name: String
+        "Empty for a local unit."
+        peruste: SupervisorPeruste
+    }
+
+    type SupervisorUnitCompletion {
+        method: CompetenceMethod!
+        acknowledgedAt: DateTime!
+    }
+
+    "The osaamiset of the internship's qualification unit, in ePerusteet order."
+    type SupervisorCompetences {
+        unit: SupervisorCompetenceUnit!
+        "Set when the whole unit has been acknowledged."
+        unitCompletion: SupervisorUnitCompletion
+        groups: [SupervisorCompetenceGroup!]!
+    }
+
+    type SupervisorCompetencesResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        "Empty when the internship has no qualification unit."
+        competences: SupervisorCompetences
+    }
+
+    type CompetenceObservationResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        "Empty when the observation was removed (not shown and no comment)."
+        observation: CompetenceObservation
     }
 
     type AcknowledgeResponse {
@@ -833,11 +1101,11 @@ const newLocal = `#graphql
 
     type InternshipForJobSupervisor {
         id: ID!
-        startDate: DateTime!
-        endDate: DateTime!
+        startDate: DateTime
+        endDate: DateTime
         info: String
-        teacher: TeacherForInternship!
-        student: StudentForInternship!
+        teacher: TeacherForInternship
+        student: StudentForInternship
         qualificationUnit: QualificationUnitForInternship
     }
 
@@ -906,7 +1174,21 @@ const newLocal = `#graphql
         time: DateTime!
     }
 
-    union Notification = ProjectReturnNotification | ProjectUpdateNotification | ProjectStatusChangeNotification | NewUserNotification
+    "A job supervisor commented on a workday of the student's internship diary. The comment is read on the diary page."
+    type DiaryCommentNotification {
+        id: ID!
+        internshipId: ID!
+        entryId: ID!
+        "The day of the workday."
+        entryDate: DateTime!
+        supervisorName: String!
+        workplaceName: String
+        message: String!
+        hasBeenRead: Boolean!
+        time: DateTime!
+    }
+
+    union Notification = ProjectReturnNotification | ProjectUpdateNotification | ProjectStatusChangeNotification | NewUserNotification | DiaryCommentNotification
 
     #--- End of Unions
 
@@ -1039,12 +1321,40 @@ const newLocal = `#graphql
 
     type MagicLinkRequestResponse {
         ok: Boolean!
+        "Why the link was not sent, e.g. the job supervisor has no internship going on."
+        message: String
     }
 
     type MagicLinkVerifyResponse {
         ok: Boolean!
         jwt: String
+        "When the job supervisor's session ends."
+        expiresAt: DateTime
         message: String
+    }
+
+    type RevokeJobSupervisorAccessResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        "How many sessions were ended."
+        revokedSessions: Int
+    }
+
+    "The logged-in job supervisor's session."
+    type JobSupervisorSession {
+        id: ID!
+        firstName: String!
+        lastName: String!
+        email: String!
+        expiresAt: DateTime!
+    }
+
+    type JobSupervisorSessionResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        session: JobSupervisorSession
     }
 
     type SetUpStudentResponse {
@@ -1611,6 +1921,8 @@ const newLocal = `#graphql
     # --- Query & Mutation ---
 
     type Query {
+        "The logged-in job supervisor's session; fails when it has ended or been revoked."
+        jobSupervisorSession: JobSupervisorSessionResponse! @authenticatedAsJobSupervisor
         me: MeResponse! @authenticated
         amISetUp: AmISetUpResponse! @authenticated
         students: StudentsResponse! @authenticatedAsTeacher
@@ -1650,8 +1962,16 @@ const newLocal = `#graphql
         groupWorkTeams: GroupWorkTeamsResponse! @authenticatedAsTeacher
         "Teacher: returned projects of the teacher's students (groups, projects taught, followed tags), oldest first."
         projectsToReview: ProjectsToReviewResponse! @authenticatedAsTeacher
-        "A student's worktime entries: in a period, of one project, or only general study time (general: true)."
-        worktimeEntries(studentId: ID!, from: DateTime, to: DateTime, projectId: ID, general: Boolean): WorktimeEntriesResponse! @authenticated
+        "A student's worktime entries: in a period, of one project, only general study time (general: true; neither a project nor an internship), or the workdays of an internship diary (internshipId)."
+        worktimeEntries(studentId: ID!, from: DateTime, to: DateTime, projectId: ID, general: Boolean, internshipId: ID): WorktimeEntriesResponse! @authenticated
+        "The job supervisor's students' internships, going on or ended at most 14 days ago."
+        supervisorInternships: SupervisorInternshipsResponse! @authenticatedAsJobSupervisor
+        "One of them with its workdays and comments."
+        supervisorInternship(id: ID!): SupervisorInternshipResponse! @authenticatedAsJobSupervisor
+        "The osaamiset of the internship's unit: which the student has gained, and the job supervisor's observations."
+        supervisorInternshipCompetences(id: ID!): SupervisorCompetencesResponse! @authenticatedAsJobSupervisor
+        "The same for a teacher or the student: the osaamiset of the internship's unit, what the student has gained and the job supervisor's observations."
+        internshipCompetences(id: ID!): SupervisorCompetencesResponse! @authenticated
         "A student's open projects without worktime for the student's number of weekdays."
         worktimeReminders(studentId: ID!): WorktimeRemindersResponse! @authenticated
         "Teacher: old OSSI theme days for an OSSI 2 unit. fresh: fetch from the old OSSI now."
@@ -1678,6 +1998,10 @@ const newLocal = `#graphql
         workplaces: WorkplacesResponse! @authenticatedAsTeacher
         workplace(id: ID!): WorkplaceResponse! @authenticatedAsTeacher
         internships(studentId: ID!): InternshipsResponse! @authenticatedAsTeacher
+        "All internships: who is where, supervised by whom, and how the work diary goes."
+        allInternships: AllInternshipsResponse! @authenticatedAsTeacher
+        "The logged-in student's own internships."
+        myInternships: InternshipsResponse! @authenticatedAsStudent
         jobSupervisors: JobSupervisorsResponse! @authenticatedAsTeacher
         jobSupervisorsByWorkplace(workplaceId: ID!): JobSupervisorsWithWorkplaceResponse! @authenticatedAsTeacher
         jobSupervisor(jobSupervisorId: ID!): JobSupervisorResponse! @authenticatedAsTeacher
@@ -1707,8 +2031,16 @@ const newLocal = `#graphql
         "Teacher: remove a unit from the student. Mandatory units of a full-qualification student cannot be removed."
         unassignQualificationUnitFromStudent(studentId: ID!, qualificationUnitId: ID!): UpdateStudyPlanResponse! @authenticatedAsTeacher
 
+        "Sends a one-time login link (7 days) to a job supervisor with an internship going on."
         requestMagicLink(email: String!): MagicLinkRequestResponse! @authenticatedAsTeacher
+        "Opens the link: starts a job supervisor session of at most 7 days."
         verifyMagicLink(id: ID!, token: String!): MagicLinkVerifyResponse!
+        "A job supervisor asks for a login code by email. Always ok, so as not to tell which emails exist."
+        requestJobSupervisorCode(email: String!): MagicLinkRequestResponse!
+        "Logs in a job supervisor with the code: a new session of at most 7 days."
+        verifyJobSupervisorCode(email: String!, code: String!): MagicLinkVerifyResponse!
+        "Ends the job supervisor's sessions and removes the unused link and code."
+        revokeJobSupervisorAccess(jobSupervisorId: ID!): RevokeJobSupervisorAccessResponse! @authenticatedAsTeacher
 
         createProject(project: CreateProjectInput!): CreateProjectResponse! @authenticatedAsTeacher
         updateProject(id: ID!, project: UpdateProjectInput!): UpdateProjectResponse! @authenticatedAsTeacher
@@ -1742,8 +2074,8 @@ const newLocal = `#graphql
         assignProjectToStudent(studentId: ID! , projectId:ID! ): GenericResponse!  @authenticated
         updateStudentProject(studentId: ID! , projectId:ID!, update: UpdateStudentProjectInput!) : GenericResponse @authenticated
         unassignProjectFromStudent(studentId:ID! , projectId:ID!) : GenericResponse   @authenticated
-        "Without projectId the entry is general study time."
-        createWorktimeEntry(studentId:ID! , projectId:ID, entry: StudentWorktimeInput): WorktimeEntryResponse @authenticated
+        "For a project (projectId), a workday of an internship (internshipId; the description is HTML), or without either general study time."
+        createWorktimeEntry(studentId:ID! , projectId:ID, internshipId: ID, entry: StudentWorktimeInput): WorktimeEntryResponse @authenticated
         "Teacher or counselor: acknowledge osaamiset for a student. RECOGNITION needs a description, WORKPLACE the student's internship."
         saveQuiz(projectId: ID!, passPercent: Int, questions: [QuizQuestionInput!]!): SaveQuizResponse! @authenticatedAsTeacher
         "Creates or replaces an external task's key (#85); the key is shown only in the answer."
@@ -1781,6 +2113,24 @@ const newLocal = `#graphql
         "Changes the times and description of an entry; its project stays."
         updateWorktimeEntry(id: ID!, entry: StudentWorktimeInput!): WorktimeEntryResponse @authenticated
         deleteWorktimeEntry(id:ID!): WorktimeEntryResponse @authenticated
+        "A job supervisor comments on a workday of the internship diary. The content is HTML."
+        createDiaryComment(internshipId: ID!, entryId: ID!, content: String!): DiaryCommentResponse! @authenticatedAsJobSupervisor
+        "A job supervisor changes their own comment."
+        updateDiaryComment(id: ID!, content: String!): DiaryCommentResponse! @authenticatedAsJobSupervisor
+        "A job supervisor removes their own comment."
+        deleteDiaryComment(id: ID!): DiaryCommentResponse! @authenticatedAsJobSupervisor
+        "A teacher comments on a workday of a student's internship diary (HTML); the student is notified."
+        createTeacherDiaryComment(internshipId: ID!, entryId: ID!, content: String!): DiaryCommentResponse! @authenticatedAsTeacher
+        "A teacher changes their own diary comment."
+        updateTeacherDiaryComment(id: ID!, content: String!): DiaryCommentResponse! @authenticatedAsTeacher
+        "A teacher removes their own diary comment."
+        deleteTeacherDiaryComment(id: ID!): DiaryCommentResponse! @authenticatedAsTeacher
+        "A job supervisor approves or rejects a workday, or undoes the decision with null. A rejection needs a comment (HTML), which the student is notified of."
+        reviewWorkday(internshipId: ID!, entryId: ID!, status: WorkdayReviewStatus, comment: String): SupervisorWorkdayResponse! @authenticatedAsJobSupervisor
+        "A job supervisor approves the workdays as the student wrote them: those of entryIds still unreviewed."
+        approveWorkdays(internshipId: ID!, entryIds: [ID!]!): ApproveWorkdaysResponse! @authenticatedAsJobSupervisor
+        "A job supervisor marks an osaaminen of the internship's unit shown at work and/or comments on it (HTML). Neither removes the observation."
+        setCompetenceObservation(internshipId: ID!, competenceId: ID!, demonstrated: Boolean!, comment: String): CompetenceObservationResponse! @authenticatedAsJobSupervisor
         markNotificationAsRead(id: ID!): MarkNotificationAsReadResponse! @authenticated
 
         createConversation(participantIds: [ID!]!): Conversation! @authenticated

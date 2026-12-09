@@ -1,4 +1,5 @@
 import { type Resolver } from "../resolver.js"
+import { forStudent } from "./for-student.js"
 
 const studyingQualification: Resolver<{ id: number }, null> = async (parent, _, context) => {
     const qualification = await context.dataSources.studentManagementAPI.getStudentStudyingQualification(parent.id);
@@ -14,7 +15,8 @@ const studyingQualificationTitle: Resolver<{ id: number }, null> = async (parent
 }
 
 const assignedQualificationUnits: Resolver<{ id: number }, null> = async (parent, _, context) => {
-    return await context.dataSources.studentManagementAPI.getStudentAssignedQualificationUnits(parent.id);
+    // The units carry the student down to their projects, for the test locks a teacher sees.
+    return forStudent(await context.dataSources.studentManagementAPI.getStudentAssignedQualificationUnits(parent.id), parent.id);
 }
 
 const assignedProjects: Resolver<{ id: number }, null> = async (parent, args, context) => {

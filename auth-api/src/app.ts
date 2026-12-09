@@ -1,4 +1,4 @@
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
 import { AuthRouter } from "./routes/auth-router.js";
 import { MagicLinkRouter } from "./routes/magicLink-router.js";
 import { DevLoginRouter, isDevLoginEnabled } from "./routes/devLogin-router.js";
@@ -34,6 +34,14 @@ export const createApp = (options: AppOptions = {}) => {
     }
     app.use("/login", AuthRouter);
     app.use("/auth/magic-link", MagicLinkRouter);
+
+    // An unexpected error answers 500 instead of stopping the service.
+    const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+        console.error("[auth-api] Unexpected error:", error);
+        if (res.headersSent) return;
+        res.status(500).json({ error: "Palvelussa tapahtui virhe. Yritä hetken päästä uudelleen." });
+    };
+    app.use(errorHandler);
 
     return app;
 };

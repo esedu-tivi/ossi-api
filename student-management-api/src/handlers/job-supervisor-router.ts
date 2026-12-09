@@ -65,6 +65,10 @@ router.get("/:id", parseId, async (req: RequestWithId, res, next) => {
       }
     })
 
+    if (!jobSupervisor) {
+      throw new HttpError(404, "Työpaikkaohjaajaa ei löytynyt.")
+    }
+
     const parsedJobSupervisor = {
       id: jobSupervisor.users.id,
       firstName: jobSupervisor.users.firstName,
@@ -85,18 +89,18 @@ router.get("/:id", parseId, async (req: RequestWithId, res, next) => {
           id: internship.qualificationUnit.id,
           name: internship.qualificationUnit.name,
         } : null,
-        teacher: {
+        teacher: internship.teacher ? {
           id: internship.teacher.users.id,
           firstName: internship.teacher.users.firstName,
           lastName: internship.teacher.users.lastName,
           email: internship.teacher.users.email,
-        },
-        student: {
+        } : null,
+        student: internship.student ? {
           id: internship.student.users.id,
           firstName: internship.student.users.firstName,
           lastName: internship.student.users.lastName,
           email: internship.student.users.email,
-        }
+        } : null
       }))
     }
 

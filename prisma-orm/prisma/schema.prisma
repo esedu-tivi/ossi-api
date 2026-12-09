@@ -98,7 +98,8 @@ model QualificationCompetenceRequirement {
   groups      CompetenceRequirementInGroup[]
   projects    CompetenceRequirementsInProject[]
 
-  students StudentCompetence[]
+  students               StudentCompetence[]
+  internshipObservations InternshipCompetenceObservation[]
 
   @@map("qualification_competence_requirement")
 }
@@ -281,10 +282,22 @@ model WorktimeEntries {
   startDate                  DateTime                    @map("start_date") @db.Timestamptz(6)
   endDate                    DateTime                    @map("end_date") @db.Timestamptz(6)
   description                String?
+  /// A workday of an internship (työpäiväkirja): the description is the diary text, HTML.
+  internshipId               Int?                        @map("internship_id")
+  /// The job supervisor's decision on a workday of an internship; empty = not reviewed yet.
+  /// An approved workday cannot be changed; changing a rejected one makes it unreviewed again.
+  reviewStatus               WorkdayReviewStatus?        @map("review_status")
+  reviewedAt                 DateTime?                   @map("reviewed_at") @db.Timestamptz(6)
+  /// Who reviewed; empty when the user has been removed.
+  reviewedById               Int?                        @map("reviewed_by_id")
+  reviewedBy                 User?                       @relation("WorkdayReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   AssignedProjectsForStudent AssignedProjectsForStudent? @relation(fields: [studentId, projectId], references: [studentId, projectId], onDelete: Cascade)
   student                    Student                     @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  internship                 Internship?                 @relation(fields: [internshipId], references: [id], onDelete: SetNull)
+  diaryComments              InternshipDiaryComment[]
 
   @@index([studentId, startDate])
+  @@index([internshipId, startDate])
   @@map("student_worktime_tracker")
 }
 
@@ -301,7 +314,7 @@ model Student {
   studentGroupId                        Int?
   internships                           Internship[]
   worktimeEntries                       WorktimeEntries[]
-  /// After how many weekdays without worktime on an open project the student is reminded; null or 0 = no reminder.
+  /// After how many weekdays without worktime on an open project or a running internship the student is reminded; null or 0 = no reminder.
   worktimeReminderDays                  Int?                                   @default(2) @map("worktime_reminder_days")
 
   competences     StudentCompetence[]
@@ -352,21 +365,25 @@ model Teacher {
 }
 
 model User {
-  id             Int            @id @default(autoincrement())
-  firstName      String         @map("first_name") @db.VarChar(128)
-  lastName       String         @map("last_name") @db.VarChar(128)
-  email          String         @unique @db.VarChar(128)
-  phoneNumber    String         @map("phone_number") @db.VarChar(128)
-  scope          enumUsersScope
-  archived       Boolean?       @default(false)
-  oid            String         @unique @db.Uuid
-  isSetUp        Boolean        @default(false) @map("is_set_up")
-  jobSupervisors JobSupervisor?
-  students       Student?
-  teachers       Teacher?
-  announcement   NewUserAnnouncement?
-  activities     ActivityLog[]  @relation("ActivityActor")
-  activityAbout  ActivityLog[]  @relation("ActivitySubject")
+  id                     Int                               @id @default(autoincrement())
+  firstName              String                            @map("first_name") @db.VarChar(128)
+  lastName               String                            @map("last_name") @db.VarChar(128)
+  email                  String                            @unique @db.VarChar(128)
+  phoneNumber            String                            @map("phone_number") @db.VarChar(128)
+  scope                  enumUsersScope
+  archived               Boolean?                          @default(false)
+  oid                    String                            @unique @db.Uuid
+  isSetUp                Boolean                           @default(false) @map("is_set_up")
+  jobSupervisors         JobSupervisor?
+  students               Student?
+  teachers               Teacher?
+  announcement           NewUserAnnouncement?
+  activities             ActivityLog[]                     @relation("ActivityActor")
+  activityAbout          ActivityLog[]                     @relation("ActivitySubject")
+  jobSupervisorSessions  JobSupervisorSession[]
+  diaryComments          InternshipDiaryComment[]          @relation("DiaryCommentAuthor")
+  reviewedWorkdays       WorktimeEntries[]                 @relation("WorkdayReviewer")
+  competenceObservations InternshipCompetenceObservation[] @relation("CompetenceObservationAuthor")
 
   @@map("users")
 }
@@ -379,21 +396,88 @@ model Workplace {
 }
 
 model Internship {
-  id                  Int                 @id @default(autoincrement())
-  startDate           DateTime?
-  endDate             DateTime?
-  info                String?
-  workplace           Workplace?          @relation(fields: [workplaceId], references: [id])
-  workplaceId         Int?
-  teacher             Teacher?            @relation(fields: [teacherUserId], references: [userId])
-  teacherUserId       Int?
-  student             Student?            @relation(fields: [studentUserId], references: [userId])
-  studentUserId       Int?
-  jobSupervisor       JobSupervisor?      @relation(fields: [jobSupervisorUserId], references: [userId])
-  jobSupervisorUserId Int?
-  qualificationUnit   QualificationUnit?  @relation(fields: [qualificationUnitId], references: [id])
-  qualificationUnitId Int?
-  studentCompetences  StudentCompetence[]
+  id                     Int                               @id @default(autoincrement())
+  startDate              DateTime?
+  endDate                DateTime?
+  info                   String?
+  workplace              Workplace?                        @relation(fields: [workplaceId], references: [id])
+  workplaceId            Int?
+  teacher                Teacher?                          @relation(fields: [teacherUserId], references: [userId])
+  teacherUserId          Int?
+  student                Student?                          @relation(fields: [studentUserId], references: [userId])
+  studentUserId          Int?
+  jobSupervisor          JobSupervisor?                    @relation(fields: [jobSupervisorUserId], references: [userId])
+  jobSupervisorUserId    Int?
+  qualificationUnit      QualificationUnit?                @relation(fields: [qualificationUnitId], references: [id])
+  qualificationUnitId    Int?
+  studentCompetences     StudentCompetence[]
+  worktimeEntries        WorktimeEntries[]
+  competenceObservations InternshipCompetenceObservation[]
+}
+
+/// A job supervisor's observation of an osaaminen of the internship's unit: shown at work
+/// (demonstrated) and/or a comment (HTML). Not an acknowledgement: a teacher acknowledges
+/// the osaaminen (StudentCompetence, method WORKPLACE). One per internship and osaaminen.
+model InternshipCompetenceObservation {
+  id                      Int                                @id @default(autoincrement())
+  internshipId            Int                                @map("internship_id")
+  competenceRequirementId Int                                @map("competence_requirement_id")
+  demonstrated            Boolean                            @default(false)
+  comment                 String?
+  /// The writer; empty when the user has been removed.
+  authorId                Int?                               @map("author_id")
+  createdAt               DateTime                           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  internship              Internship                         @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  competenceRequirement   QualificationCompetenceRequirement @relation(fields: [competenceRequirementId], references: [id], onDelete: Cascade)
+  author                  User?                              @relation("CompetenceObservationAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@unique([internshipId, competenceRequirementId])
+  @@index([competenceRequirementId])
+  @@map("internship_competence_observations")
+}
+
+// A job supervisor's comment on a workday of the internship diary (työpäiväkirja). HTML.
+model InternshipDiaryComment {
+  id        Int             @id @default(autoincrement())
+  entryId   Int             @map("entry_id")
+  entry     WorktimeEntries @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  /// The writer; empty when the user has been removed.
+  authorId  Int?            @map("author_id")
+  author    User?           @relation("DiaryCommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  content   String
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([entryId])
+  @@map("internship_diary_comments")
+}
+
+// A job supervisor's login (harjoittelujakso): a link or a code starts a session of at most
+// 7 days. Only an unrevoked, unexpired session gives access, so old links and tokens do not.
+model JobSupervisorSession {
+  id        String    @id @default(cuid())
+  userId    Int       @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "link" or "code"
+  method    String    @db.VarChar(16)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("job_supervisor_sessions")
+}
+
+// A one-time code a job supervisor asks for by email when the session has ended.
+model JobSupervisorLoginCode {
+  email     String   @id @db.VarChar(128)
+  codeHash  String   @map("code_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("job_supervisor_login_codes")
 }
 
 model MagicLinkToken {
@@ -419,6 +503,14 @@ enum enumStudentsQualificationCompletion {
   PARTIAL_COMPLETION @map("PARTIAL_COMPLETION")
 
   @@map("enum_students_qualification_completion")
+}
+
+/// A job supervisor's decision on a workday of the internship diary.
+enum WorkdayReviewStatus {
+  APPROVED
+  REJECTED
+
+  @@map("workday_review_status")
 }
 
 enum enumUsersScope {
@@ -515,13 +607,13 @@ enum ProjectType {
 /// A question of a quick test or a test. A multiple choice question is answered right when
 /// exactly its right options are chosen; an open one (only in a test, #83) a teacher reviews.
 model QuizQuestion {
-  id        Int                  @id @default(autoincrement())
-  projectId Int                  @map("project_id")
-  orderIndex Int                 @map("order_index")
-  type      QuizQuestionType     @default(CHOICE)
-  text      String
-  project   QualificationProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  options   QuizOption[]
+  id         Int                  @id @default(autoincrement())
+  projectId  Int                  @map("project_id")
+  orderIndex Int                  @map("order_index")
+  type       QuizQuestionType     @default(CHOICE)
+  text       String
+  project    QualificationProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  options    QuizOption[]
 
   @@index([projectId])
   @@map("quiz_questions")

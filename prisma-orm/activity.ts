@@ -12,6 +12,9 @@ export const ACTIVITY_ACTIONS = [
     "LOGIN",
     "FIRST_LOGIN",
     "LOGIN_FAILED",
+    // Job supervisors (harjoittelujakso)
+    "JOB_SUPERVISOR_LINK_SENT",
+    "JOB_SUPERVISOR_ACCESS_REVOKE",
     // Projects
     "PROJECT_START",
     "PROJECT_CANCEL",
@@ -37,6 +40,12 @@ export const ACTIVITY_ACTIONS = [
     // Views opened, logged by the user interface
     "PROJECT_VIEW",
     "THEME_VIEW",
+    // A job supervisor opened a student's internship (logged by SMA)
+    "INTERNSHIP_VIEW",
+    // A job supervisor approved, rejected or undid the review of workdays (logged by SMA)
+    "INTERNSHIP_WORKDAY_REVIEW",
+    // A job supervisor marked or commented on an osaaminen of the internship (logged by SMA)
+    "INTERNSHIP_COMPETENCE_OBSERVATION",
 ] as const;
 
 export type ActivityAction = typeof ACTIVITY_ACTIONS[number];

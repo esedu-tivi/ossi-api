@@ -6,8 +6,10 @@ OSSI tallentaa toimintalokiin, kuka teki mitä ja milloin (#93). Lokin avulla n�
 
 | Toiminto | Kirjaaja | Lisätiedot |
 | --- | --- | --- |
-| `LOGIN`, `FIRST_LOGIN` | auth-api | kirjautumistapa (`microsoft`, `dev`, `magic-link`) |
+| `LOGIN`, `FIRST_LOGIN` | auth-api | kirjautumistapa (`microsoft`, `dev`, `magic-link`, `code`) |
 | `LOGIN_FAILED` | auth-api | syy; tuntemattoman tunnuksen sähköpostiosoite |
+| `JOB_SUPERVISOR_LINK_SENT` | auth-api | ei lisätietoja; tekijä on opettaja, kohde työpaikkaohjaaja |
+| `JOB_SUPERVISOR_ACCESS_REVOKE` | auth-api | katkaistujen istuntojen määrä |
 | `PROJECT_START`, `PROJECT_CANCEL` | SMA | `automatic` (ulkoinen tehtävä), `teamId`, `leftTeam` |
 | `PROJECT_RETURN`, `PROJECT_RETURN_CANCEL` | SMA | `team`, `automatic` (testi, jossa on avoimia kysymyksiä) |
 | `PROJECT_ACCEPT`, `PROJECT_REJECT` | SMA | kuitattujen osaamisten määrä, `automatic` (testi tai ulkoinen tehtävä) |
@@ -18,6 +20,9 @@ OSSI tallentaa toimintalokiin, kuka teki mitä ja milloin (#93). Lokin avulla n�
 | `HOKS_UNIT_ADD`, `HOKS_UNIT_REMOVE` | SMA | tutkinnon osa |
 | `STAFF_APPROVE`, `STAFF_ROLE_CHANGE`, `STAFF_ARCHIVE`, `STAFF_RESTORE` | SMA | vanha ja uusi rooli |
 | `PROJECT_VIEW`, `THEME_VIEW` | front (`logView`) | ei lisätietoja; sama näkymä kirjataan enintään kerran minuutissa |
+| `INTERNSHIP_VIEW` | SMA | `internshipId`; työpaikkaohjaaja avasi opiskelijan harjoittelujakson, enintään kerran minuutissa |
+| `INTERNSHIP_WORKDAY_REVIEW` | SMA | `internshipId`, `entryIds`, `status` (`APPROVED`, `REJECTED` tai `null` = päätös peruttu) ja kaikkien hyväksynnässä `approved`; työpaikkaohjaaja hyväksyi tai hylkäsi työpäiviä |
+| `INTERNSHIP_COMPETENCE_OBSERVATION` | SMA | `internshipId`, `competenceRequirementId`, `demonstrated` ja `commented` (ei kommenttia itseään); työpaikkaohjaaja merkitsi tai kommentoi osaamista |
 
 Merkinnässä on aina toiminto ja aika. Lisäksi siinä voi olla:
 

@@ -175,6 +175,27 @@ const ePerusteetUnits: Resolver<null, { perusteId: string }> = async (_, args, c
     return await context.dataSources.studentManagementAPI.getEPerusteetUnits(args.perusteId);
 }
 
+const jobSupervisorSession = async (_, __, context) => {
+    return await context.dataSources.studentManagementAPI.getJobSupervisorSession()
+}
+
+const supervisorInternships = async (_, __, context) => {
+    return await context.dataSources.studentManagementAPI.getSupervisorInternships()
+}
+
+const supervisorInternship = async (_, args: { id: string }, context) => {
+    return await context.dataSources.studentManagementAPI.getSupervisorInternship(args.id)
+}
+
+const supervisorInternshipCompetences = async (_, args: { id: string }, context) =>
+    context.dataSources.studentManagementAPI.getSupervisorInternshipCompetences(args.id);
+
+const allInternships = async (_, __, context) =>
+    context.dataSources.studentManagementAPI.getAllInternships();
+
+const internshipCompetences = async (_, args: { id: string }, context) =>
+    context.dataSources.studentManagementAPI.getInternshipCompetences(args.id);
+
 const worktimeEntries = async (_, args, context) => {
     const { studentId, ...filters } = args;
     return await context.dataSources.studentManagementAPI.getWorktimeEntries(studentId, filters);
@@ -269,6 +290,12 @@ export const Query = {
     assignedStudentGroups,
     assignedTags,
     teachingQualificationUnits,
+    jobSupervisorSession,
+    supervisorInternships,
+    supervisorInternship,
+    supervisorInternshipCompetences,
+    internshipCompetences,
+    allInternships,
     qualifications,
     qualification,
     qualificationUnit,

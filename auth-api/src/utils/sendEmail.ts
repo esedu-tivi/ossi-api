@@ -9,16 +9,36 @@ const transporter = nodemailer.createTransport({
     ...(process.env.SMTP_USER ? { auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } } : {}),
 });
 
+const from = () => process.env.SMTP_FROM || "Esedu <no-reply@esedu.fi>";
+
+/** The link a teacher sends to a job supervisor. */
 export async function sendMagicLink(email: string, url: string) {
     await transporter.sendMail({
-        from: process.env.SMTP_FROM || "Esedu <no-reply@esedu.fi>",
+        from: from(),
         to: email,
-        subject: "Your Magic Login Link",
+        subject: "OSSI: kirjautumislinkki harjoittelujaksolle",
         html: `
-      <p>Click below to sign in:</p>
-      <p><a href="${url}" style="padding:10px 16px;background:#007bff;color:white;border-radius:5px;text-decoration:none;">Sign in</a></p>
-      <p>This link expires in 15 minutes.</p>
-      <p>If you didn’t request this, you can ignore this email.</p>
+      <p>Hei,</p>
+      <p>pääset seuraamaan ohjaamasi opiskelijan harjoittelujaksoa OSSIssa alla olevasta linkistä.</p>
+      <p><a href="${url}" style="padding:10px 16px;background:#007bff;color:white;border-radius:5px;text-decoration:none;">Avaa OSSI</a></p>
+      <p>Linkin voi käyttää kerran, ja se on voimassa 7 päivää. Kirjautuminen on voimassa viikon.
+      Sen jälkeen voit pyytää OSSIn kirjautumissivulla sähköpostiisi uuden koodin.</p>
+      <p>Jos et odottanut tätä viestiä, voit jättää sen huomiotta.</p>
+    `,
+    });
+}
+
+/** The code a job supervisor asks for when the session has ended. */
+export async function sendLoginCode(email: string, code: string) {
+    await transporter.sendMail({
+        from: from(),
+        to: email,
+        subject: `OSSI: kirjautumiskoodi ${code}`,
+        html: `
+      <p>Kirjautumiskoodisi OSSIin on:</p>
+      <p style="font-size:24px;font-weight:bold;letter-spacing:4px;">${code}</p>
+      <p>Koodi on voimassa 15 minuuttia, ja sen voi käyttää kerran.</p>
+      <p>Jos et pyytänyt koodia, voit jättää tämän viestin huomiotta.</p>
     `,
     });
 }

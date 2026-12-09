@@ -91,13 +91,96 @@ Service root is internal container URL `http://auth-api:3000`.
 - `GET /health`
 - `GET /ready`
 - `POST /login`
-- `POST /auth/magic-link/request`
-- `POST /auth/magic-link/verify`
+- `POST /auth/magic-link/request` (teacher): one-time link to a job supervisor, valid 7 days
+- `POST /auth/magic-link/verify`: opens the link, starts a job supervisor session
+- `POST /auth/magic-link/code/request`: a job supervisor asks for a six-digit code by email
+- `POST /auth/magic-link/code/verify`: logs in with the code, starts a new session
+- `POST /auth/magic-link/revoke` (teacher): ends the supervisor's sessions, removes the unused link and code
 
 Implementation:
 
 - `auth-api/src/routes/auth-router.ts`
 - `auth-api/src/routes/magicLink-router.ts`
+- `prisma-orm/job-supervisor-session.ts` (shared with student-management-api)
+
+#### Job supervisor sessions (harjoittelujakso)
+
+A job supervisor has no Microsoft account. A link from a teacher or a code by email
+starts a session (`job_supervisor_sessions`) of 7 days, ending at the latest 14 days after
+the supervisor's last internship. An internship without an end date is open. The code is
+valid 15 minutes and 5 tries, and a new one is sent at most once a minute.
+
+The JWT carries `sessionId`. The gateway lets a job supervisor reach only fields marked
+`@authenticatedAsJobSupervisor`; student-management-api lets them reach only
+`/supervisor-access` and checks there on every request that the session is still active
+in the database. A revoked or ended session therefore gives no access even when its
+token has not expired.
+
+#### All internships
+
+`allInternships` (`GET /internship`, staff only) lists every internship, newest first, with
+the student and their group, the workplace, the job supervisor's contacts, the teacher, the
+unit, the diary's workday and unreviewed counts and the latest workday. `status` is by the
+day in Finland: `CURRENT` from the first to the last day, `UPCOMING` before it (also
+without dates), `ENDED` after it.
+
+#### Internship diary (työpäiväkirja)
+
+A workday of the diary is a worktime entry (`student_worktime_tracker`) with
+`internship_id`: start and end time, and the diary text as HTML in `description`. The
+student writes it with `createWorktimeEntry(internshipId)`; it must be the student's own
+internship and the day within the internship. `worktimeEntries(internshipId)` gives the
+workdays with the job supervisor's comments (`internship_diary_comments`), and
+`general: true` leaves out both project and internship entries.
+
+The job supervisor reaches them through `/supervisor-access` (gateway:
+`supervisorInternships`, `supervisorInternship`, `createDiaryComment`,
+`updateDiaryComment`, `deleteDiaryComment`): only their own internships that are going on
+or ended at most 14 days ago, and only their own comments. Opening an internship is
+logged as `INTERNSHIP_VIEW`. A new comment (not a changed one) sends the student a
+`DiaryCommentNotification` through the notification server: who commented and on which
+workday, not the comment itself. Texts are stored as HTML and sanitized by the user interface
+when shown.
+
+A teacher (role ADMIN or TEACHER) comments on the workdays too, on the teacher's internship
+page: `createTeacherDiaryComment`, `updateTeacherDiaryComment`, `deleteTeacherDiaryComment`
+(`/internship/:id/entries/:entryId/comments`, `/internship/comments/:commentId`); each
+writer changes and removes only their own comments. A comment's `author.role` tells who
+wrote it (`JOB_SUPERVISOR` or `TEACHER`). The student's notification says "Opettaja …" for
+a teacher's comment; its `supervisorName` is the commenter's name.
+
+The job supervisor reviews the workdays (`review_status`, `reviewed_at`, `reviewed_by_id`;
+empty = not reviewed yet). `reviewWorkday` approves or rejects one workday, or undoes the
+decision with `status: null`; a rejection needs a reason, which is saved as a comment and
+notified to the student like one. `approveWorkdays(entryIds)` approves the student's
+workdays as written: those of `entryIds` (what the supervisor's page showed) still
+unreviewed, so a workday written after the page was loaded, or a rejected one, is not
+approved. An approved workday cannot be changed or removed by the student or the teacher;
+changing a rejected one makes it unreviewed again. Reviews are logged as
+`INTERNSHIP_WORKDAY_REVIEW`, and `supervisorInternships` gives `unreviewedCount`.
+
+#### Osaamiset of the internship
+
+`supervisorInternshipCompetences(id)` gives the job supervisor the osaamiset of the
+internship's qualification unit in ePerusteet order, with the peruste (the student's, if the
+unit is in it) for a link to ePerusteet. For each osaaminen: whether the student has gained
+it (`acknowledgement`: only how, when and whether in this internship, not the grounds) and
+this internship's observation. With `setCompetenceObservation` the supervisor marks an
+osaaminen shown at work (`demonstrated`) and/or comments on it (HTML); with neither the
+observation is removed (`internship_competence_observations`, one per internship and
+osaaminen). An observation is not an acknowledgement: teachers see the observations in
+`studentCompetences(...).observations` (the student too) and acknowledge the osaaminen
+themselves (method `WORKPLACE`). Observations are logged as
+`INTERNSHIP_COMPETENCE_OBSERVATION`, without the comment.
+`internshipCompetences(id)` gives the same to a teacher or the student
+(`/internship/:id/competences`, the id is the internship's), for the teacher's internship
+page; a job supervisor cannot use it.
+
+`worktimeReminders(studentId)` reminds of workdays not written as it does of open
+projects without worktime, with the same setting (`worktimeReminderDays`, set by the
+teacher; 0 or null = no reminders). `internships` lists the internships going on today
+(Finnish time) whose latest workday is at least that many weekdays ago. Without workdays
+the count starts from the first day of the internship; today is not counted.
 
 ### 4) Notification API
 

@@ -612,13 +612,16 @@ router.delete("/unassignProjectFromStudent", async (req, res, next) => {
     }
 })
 
-// A worktime entry for a project, or general study time when projectId is not given (#66).
+// A worktime entry for a project, a workday of an internship (internshipId; työpäiväkirja),
+// or general study time when neither is given (#66).
 router.post("/createWorktimeEntry", async (req, res, next) => {
     try {
-        const { studentId, projectId, entry } = req.body ?? {}
+        const { studentId, projectId, internshipId, entry } = req.body ?? {}
         checkIds({ studentId }, NeededType.NUMBER)
         const general = projectId === undefined || projectId === null || projectId === ""
         if (!general) checkIds({ projectId }, NeededType.NUMBER)
+        const forInternship = !(internshipId === undefined || internshipId === null || internshipId === "")
+        if (forInternship) checkIds({ internshipId }, NeededType.NUMBER)
         if (!entry) {
             throw new HttpError(400, "missing entry object")
         }
@@ -631,7 +634,7 @@ router.post("/createWorktimeEntry", async (req, res, next) => {
             throw new HttpError(404, "student not found")
         }
 
-        const data = await checkWorktimeEntry(parsedStudentId, general ? null : parseInt(projectId), entry)
+        const data = await checkWorktimeEntry(parsedStudentId, general ? null : parseInt(projectId), entry, undefined, forInternship ? parseInt(internshipId) : null)
         const newEntry = await prisma.worktimeEntries.create({ data })
 
         res.json({
@@ -645,7 +648,7 @@ router.post("/createWorktimeEntry", async (req, res, next) => {
     }
 })
 
-// Changes the times and description of an entry; its project stays (#59).
+// Changes the times and description of an entry; its project or internship stays (#59).
 router.put("/updateWorktimeEntry", async (req, res, next) => {
     try {
         const { id, entry } = req.body ?? {}
@@ -660,10 +663,14 @@ router.put("/updateWorktimeEntry", async (req, res, next) => {
         assertCanActForStudent(getRequester(req), current.studentId)
         await assertWorktimeEntryEditable(current)
 
-        const { startDate, endDate, description } = await checkWorktimeEntry(current.studentId, current.projectId, entry, current.id)
+        const { startDate, endDate, description } = await checkWorktimeEntry(current.studentId, current.projectId, entry, current.id, current.internshipId)
         const updated = await prisma.worktimeEntries.update({
             where: { id: current.id },
-            data: { startDate, endDate, description },
+            // A rejected workday that is changed waits for the job supervisor again.
+            data: {
+                startDate, endDate, description,
+                ...(current.reviewStatus === "REJECTED" ? { reviewStatus: null, reviewedAt: null, reviewedById: null } : {}),
+            },
         })
 
         res.json({

@@ -1,4 +1,4 @@
-import { NewUserNotification, ProjectReturnNotification, ProjectStatusChangeNotification, ProjectUpdateNotification } from '../models/notification.js';
+import { DiaryCommentNotification, NewUserNotification, ProjectReturnNotification, ProjectStatusChangeNotification, ProjectUpdateNotification } from '../models/notification.js';
 
 export const notificationSubscriberHandler = async (notificationPayload) => {
     const { recipients, notification } = JSON.parse(notificationPayload);
@@ -26,6 +26,11 @@ export const notificationSubscriberHandler = async (notificationPayload) => {
         }));
     } else if (notification.type == "ProjectStatusChange") {
         notifications = recipients.map(recipient => new ProjectStatusChangeNotification({
+            recipient,
+            ...notification
+        }))
+    } else if (notification.type == "DiaryComment") {
+        notifications = recipients.map(recipient => new DiaryCommentNotification({
             recipient,
             ...notification
         }))
