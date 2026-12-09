@@ -3,6 +3,8 @@ import { parseId } from "../utils/middleware.js";
 import prisma from "prisma-orm";
 import { type RequestWithId } from "../types.js";
 import { HttpError } from "../classes/HttpError.js";
+import { getRequester } from "../utils/requester.js";
+import { notifyCurriculumChange } from "../utils/curriculum-notifications.js";
 
 const router = express();
 
@@ -69,6 +71,13 @@ router.put("/:id/active", parseId, async (req: RequestWithId, res, next) => {
         }
 
         const updated = await prisma.qualificationUnit.update({ where: { id: req.id }, data: { isActive } })
+        if (unit.isActive !== isActive) {
+            await notifyCurriculumChange(
+                { message: `Tutkinnonosa "${unit.name ?? ""}" otettiin ${isActive ? "takaisin käyttöön" : "pois käytöstä"}.`, unitId: req.id },
+                { unitIds: [req.id] },
+                getRequester(req)?.id,
+            )
+        }
         res.json({ status: 200, success: true, unit: updated })
     } catch (error) {
         next(error)
@@ -136,6 +145,12 @@ router.post("/:id/part_order", parseId, async (req: RequestWithPartOrder, res, n
             throw new HttpError(400, "partOrder contains non-numeric values")
         }
 
+        const orderBefore = (await prisma.qualificationUnitPart.findMany({
+            where: { qualificationUnitId: req.id },
+            orderBy: [{ unitOrderIndex: "asc" }, { id: "asc" }],
+            select: { id: true },
+        })).map(part => part.id)
+
         await prisma.$transaction(async (transaction) => {
             const parts = await transaction.qualificationUnitPart.findMany({
                 where: {
@@ -162,6 +177,15 @@ router.post("/:id/part_order", parseId, async (req: RequestWithPartOrder, res, n
                 success: true,
             })
         })
+
+        if (orderBefore.filter(id => partIds.includes(id)).join() !== partIds.join()) {
+            const unit = await prisma.qualificationUnit.findUnique({ where: { id: req.id }, select: { name: true } })
+            await notifyCurriculumChange(
+                { message: `Tutkinnonosan "${unit?.name ?? ""}" teemojen järjestys muuttui.`, unitId: req.id },
+                { unitIds: [req.id] },
+                getRequester(req)?.id,
+            )
+        }
     } catch (error) {
         next(error)
     }

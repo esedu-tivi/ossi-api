@@ -32,6 +32,10 @@ export const NewUserNotification = Notification.discriminator("NewUserNotificati
 export const DiaryCommentNotification = Notification.discriminator("DiaryCommentNotification",
     new Schema({ internshipId: Number, entryId: Number, entryDate: Date, supervisorName: String, workplaceName: String, message: String }, { discriminatorKey: "kind" }));
 
+/** A change of a theme, unit or project a teacher follows. */
+export const CurriculumUpdateNotification = Notification.discriminator("CurriculumUpdateNotification",
+    new Schema({ partId: Number, unitId: Number, projectId: Number, message: String }, { discriminatorKey: "kind" }));
+
 export const ProjectStatusChangeNotification = Notification.discriminator("ProjectStatusChangeNotification",
     new Schema({ projectId: Number, message: String, status: { type: String, enum: ["ACCEPTED", "REJECTED"] }, teacherComment: String }, { discriminatorKey: "kind" }
     ));

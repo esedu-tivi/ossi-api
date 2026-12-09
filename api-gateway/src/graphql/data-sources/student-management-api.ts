@@ -791,9 +791,32 @@ class StudentManagementAPI extends RESTDataSource {
         )
     }
 
+    async getProfile(userId: string) {
+        return this.get(this.baseURL + `/profiles/${encodeURIComponent(userId)}`)
+    }
+
+    async getTeacherProfiles() {
+        return this.get(this.baseURL + `/profiles/teachers`)
+    }
+
+    async updateProfile(userId: number, profile: Record<string, unknown>) {
+        return this.put(this.baseURL + `/profiles/${userId}`, { body: profile })
+    }
+
     async getTeachingQualificationUnits(teacherId) {
         return this.get(
             this.baseURL + `/teachers/${teacherId}/teachingQualificationUnits`
+        )
+    }
+
+    async getFollowedParts(teacherId) {
+        return this.get(this.baseURL + `/teachers/${teacherId}/followedParts`)
+    }
+
+    async updateFollowedParts(args: { teacherId: string, assignPartIds: string[], unassignPartIds: string[] }) {
+        return this.patch(
+            this.baseURL + `/teachers/${args.teacherId}/updateFollowedParts`,
+            { body: { assignPartIds: args.assignPartIds, unassignPartIds: args.unassignPartIds } }
         )
     }
 

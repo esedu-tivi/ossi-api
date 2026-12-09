@@ -202,6 +202,7 @@ model QualificationUnitPart {
   unitOrderIndex      Int?                                 @map("unit_order_index")
   projects            QualificationProjectsPartsRelation[]
   qualificationUnits  QualificationUnit?                   @relation(fields: [qualificationUnitId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  followers           Teacher[]
 
   @@map("qualification_unit_parts")
 }
@@ -351,6 +352,8 @@ model Teacher {
   users                        User                         @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   teachingQualificationProject QualificationProject[]
   teachingQualificationUnit    QualificationUnit[]
+  /// Themes the teacher follows: their changes and the returns of their projects.
+  followedParts                QualificationUnitPart[]
   projectTagFilter             QualificationProjectTag[]
   studentGroups                StudentGroup[]
   studentInternships           Internship[]
@@ -384,8 +387,27 @@ model User {
   diaryComments          InternshipDiaryComment[]          @relation("DiaryCommentAuthor")
   reviewedWorkdays       WorktimeEntries[]                 @relation("WorkdayReviewer")
   competenceObservations InternshipCompetenceObservation[] @relation("CompetenceObservationAuthor")
+  profile                UserProfile?
 
   @@map("users")
+}
+
+/// What a user tells of themself to others: a teacher's contact details and booking link, a
+/// student's GitHub, a home page and free text. A teacher's profile is seen by all users, a
+/// student's by the teachers.
+model UserProfile {
+  userId      Int      @id @map("user_id")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Free text, HTML.
+  about       String?
+  /// Plain text, e.g. phone number, room and when to reach.
+  contactInfo String?  @map("contact_info") @db.VarChar(1000)
+  bookingUrl  String?  @map("booking_url") @db.VarChar(500)
+  githubUrl   String?  @map("github_url") @db.VarChar(500)
+  websiteUrl  String?  @map("website_url") @db.VarChar(500)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("user_profiles")
 }
 
 model Workplace {

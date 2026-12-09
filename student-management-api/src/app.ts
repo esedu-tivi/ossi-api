@@ -26,6 +26,7 @@ import { ActivityRouter } from './handlers/activity-router.js';
 import { teacherRoleMiddleware } from './utils/teacher-roles.js';
 import { jobSupervisorMiddleware } from './utils/job-supervisor-access.js';
 import { SupervisorAccessRouter } from './handlers/supervisor-access-router.js';
+import { ProfileRouter } from './handlers/profile-router.js';
 
 const app = express();
 
@@ -46,6 +47,7 @@ app.use("/staff", StaffRouter);
 app.use("/competences", CompetencesRouter);
 app.use("/activity", ActivityRouter);
 app.use("/teachers", TeacherRouter);
+app.use("/profiles", ProfileRouter);
 app.use("/qualification/projects/tags", ProjectTagsRouter)
 app.use("/qualification/projects", QuizRouter);
 app.use("/qualification/projects", ExternalManageRouter);

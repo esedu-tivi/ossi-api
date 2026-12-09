@@ -43,6 +43,8 @@ export const TEACHER_ROLE_RULES: Rule[] = [
     // The student's worktime reminder, and the teacher's own follow settings.
     { methods: WRITE, path: /^\/worktime\/students\/\d+\/reminder-days$/, roles: ALL },
     { methods: WRITE, path: /^\/teachers\//, roles: ALL },
+    // Every teacher writes their own profile; the route checks it is their own.
+    { methods: WRITE, path: /^\/profiles\/\d+$/, roles: ALL },
     // Every teacher's opened views are logged (#93); who sees the log is checked by the route.
     { methods: ["POST"], path: /^\/activity\/views$/, roles: ALL },
 ];

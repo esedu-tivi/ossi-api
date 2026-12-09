@@ -1151,9 +1151,50 @@ const newLocal = `#graphql
 
     type QualificationUnitForTeacher {
         id: ID!,
-        qualificationId: ID!
+        "None for a local unit made in OSSI."
+        qualificationId: ID
         name: String!
-        scope: Int!
+        scope: Int
+    }
+
+    "A theme a teacher follows."
+    type FollowedPart {
+        id: ID!
+        name: String
+        qualificationUnitId: Int
+    }
+
+    "A user's profile: a teacher's contact details and booking link, a student's GitHub, a home page and free text (HTML). A teacher's profile is seen by all users, a student's by the teachers and the student."
+    type UserProfile {
+        userId: ID!
+        firstName: String!
+        lastName: String!
+        email: String
+        "STUDENT or TEACHER."
+        scope: String!
+        "A teacher's role: ADMIN, TEACHER or COUNSELOR."
+        teacherRole: String
+        "A student's group."
+        groupName: String
+        "In teacherProfiles for a student: the teacher follows the student's group."
+        ownGroup: Boolean
+        about: String
+        contactInfo: String
+        bookingUrl: String
+        githubUrl: String
+        websiteUrl: String
+        updatedAt: DateTime
+    }
+
+    input UserProfileInput {
+        "HTML; empty clears it."
+        about: String
+        contactInfo: String
+        "http(s) addresses; https:// is added when missing."
+        bookingUrl: String
+        "A GitHub address or user name."
+        githubUrl: String
+        websiteUrl: String
     }
 
     #--- End of Types ---
@@ -1188,7 +1229,18 @@ const newLocal = `#graphql
         time: DateTime!
     }
 
-    union Notification = ProjectReturnNotification | ProjectUpdateNotification | ProjectStatusChangeNotification | NewUserNotification | DiaryCommentNotification
+    "A change of a theme, unit or project the teacher follows: the theme, project or unit it links to, and what changed."
+    type CurriculumUpdateNotification {
+        id: ID!
+        partId: ID
+        unitId: ID
+        projectId: ID
+        message: String!
+        hasBeenRead: Boolean!
+        time: DateTime!
+    }
+
+    union Notification = ProjectReturnNotification | ProjectUpdateNotification | ProjectStatusChangeNotification | NewUserNotification | DiaryCommentNotification | CurriculumUpdateNotification
 
     #--- End of Unions
 
@@ -1826,6 +1878,26 @@ const newLocal = `#graphql
         message: String!
     }
 
+    type FollowedPartsResponse {
+        success: Boolean!
+        status: Int!
+        parts: [FollowedPart!]!
+    }
+
+    type UserProfileResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        profile: UserProfile
+    }
+
+    type UserProfilesResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        profiles: [UserProfile!]
+    }
+
     # --- End of Responses
 
 
@@ -1921,6 +1993,10 @@ const newLocal = `#graphql
     # --- Query & Mutation ---
 
     type Query {
+        "A user's profile, when the user may see it."
+        profile(userId: ID!): UserProfileResponse! @authenticated
+        "The teachers' profiles; for a student their group's teachers first."
+        teacherProfiles: UserProfilesResponse! @authenticated
         "The logged-in job supervisor's session; fails when it has ended or been revoked."
         jobSupervisorSession: JobSupervisorSessionResponse! @authenticatedAsJobSupervisor
         me: MeResponse! @authenticated
@@ -2010,9 +2086,13 @@ const newLocal = `#graphql
         "Teacher: all student groups, by name."
         studentGroups: StudentGroupsResponse! @authenticatedAsTeacher
         teachingQualificationUnits(teacherId: ID!): TeachingQualificationUnitsResponse! @authenticatedAsTeacher
+        "The themes a teacher follows: their changes and the returns of their projects."
+        followedParts(teacherId: ID!): FollowedPartsResponse! @authenticatedAsTeacher
     }
 
     type Mutation {
+        "The user's own profile: the fields given are saved."
+        updateProfile(profile: UserProfileInput!): UserProfileResponse! @authenticated
 
         login(idToken: String!): LoginResponse!
 
@@ -2165,6 +2245,8 @@ const newLocal = `#graphql
         editInternship(internshipId: ID!, internship: InternshipInput!): EditInternshipResponse! @authenticatedAsTeacher
 
         updateTeachingQualificationUnitAssigns(teacherId: ID!, assignQualificationUnitIds: [ID!]!, unassignQualificationUnitIds: [ID!]! ): UpdateTeachingQualificationUnitsResponse! @authenticatedAsTeacher
+        "A teacher follows themes, or stops following them; only their own."
+        updateFollowedPartAssigns(teacherId: ID!, assignPartIds: [ID!]!, unassignPartIds: [ID!]!): UpdateTeachingQualificationUnitsResponse! @authenticatedAsTeacher
     }
 
     # --- End of Query & Mutation ---

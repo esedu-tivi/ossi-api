@@ -270,7 +270,19 @@ const teachingQualificationUnits: Resolver<null, { teacherId: number }> = async 
     return await context.dataSources.studentManagementAPI.getTeachingQualificationUnits(args.teacherId);
 }
 
+const followedParts: Resolver<null, { teacherId: number }> = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.getFollowedParts(args.teacherId);
+}
+
+const profile = async (_, args: { userId: string }, context) =>
+    context.dataSources.studentManagementAPI.getProfile(args.userId);
+
+const teacherProfiles = async (_, __, context) =>
+    context.dataSources.studentManagementAPI.getTeacherProfiles();
+
 export const Query = {
+    profile,
+    teacherProfiles,
     me,
     amISetUp,
     students,
@@ -290,6 +302,7 @@ export const Query = {
     assignedStudentGroups,
     assignedTags,
     teachingQualificationUnits,
+    followedParts,
     jobSupervisorSession,
     supervisorInternships,
     supervisorInternship,

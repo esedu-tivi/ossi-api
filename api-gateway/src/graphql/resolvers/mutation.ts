@@ -298,7 +298,16 @@ const updateTeachingQualificationUnitAssigns = async (parent, args, context, inf
     return await context.dataSources.studentManagementAPI.updateTeachingQualificationUnits(args);
 }
 
+const updateFollowedPartAssigns = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.updateFollowedParts(args);
+}
+
+// Always the user's own profile: the id is the token's.
+const updateProfile = async (_, args: { profile: Record<string, unknown> }, context) =>
+    context.dataSources.studentManagementAPI.updateProfile(Number(context.user?.id), args.profile);
+
 export const Mutation = {
+    updateProfile,
     login,
     devLogin,
     setStudentQualificationTitle,
@@ -374,4 +383,5 @@ export const Mutation = {
     unassignTags,
     updateTagAssigns,
     updateTeachingQualificationUnitAssigns,
+    updateFollowedPartAssigns,
 }
