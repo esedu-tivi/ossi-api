@@ -3,7 +3,7 @@
 //   GET /profiles/teachers   the teachers' profiles, for students and teachers; a student's
 //                            group's teachers (who follow the group) first, as ownGroup
 //   GET /profiles/:id        a user's profile, if the requester may see it
-//   PUT /profiles/:id        { about, contactInfo, bookingUrl, githubUrl, websiteUrl } own only
+//   PUT /profiles/:id        { about, contactInfo, phone, bookingUrl, githubUrl, websiteUrl } own only
 
 import express from "express";
 import prisma from "prisma-orm";
@@ -24,7 +24,7 @@ const profileSelect = {
 
 type ProfileUser = {
     id: number; firstName: string; lastName: string; email: string; scope: string; archived: boolean | null;
-    profile: { about: string | null; contactInfo: string | null; bookingUrl: string | null; githubUrl: string | null; websiteUrl: string | null; updatedAt: Date } | null;
+    profile: { about: string | null; contactInfo: string | null; phone: string | null; bookingUrl: string | null; githubUrl: string | null; websiteUrl: string | null; updatedAt: Date } | null;
     teachers: { role: string } | null;
     students: { group: { groupName: string } | null } | null;
 };
@@ -40,6 +40,7 @@ const toProfile = (user: ProfileUser, ownGroup?: boolean) => ({
     ...(ownGroup !== undefined ? { ownGroup } : {}),
     about: user.profile?.about ?? null,
     contactInfo: user.profile?.contactInfo ?? null,
+    phone: user.profile?.phone ?? null,
     bookingUrl: user.profile?.bookingUrl ?? null,
     githubUrl: user.profile?.githubUrl ?? null,
     websiteUrl: user.profile?.websiteUrl ?? null,
