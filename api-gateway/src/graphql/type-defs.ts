@@ -1923,6 +1923,8 @@ const newLocal = `#graphql
         supervisorInternship(id: ID!): SupervisorInternshipResponse! @authenticatedAsJobSupervisor
         "The osaamiset of the internship's unit: which the student has gained, and the job supervisor's observations."
         supervisorInternshipCompetences(id: ID!): SupervisorCompetencesResponse! @authenticatedAsJobSupervisor
+        "The same for a teacher or the student: the osaamiset of the internship's unit, what the student has gained and the job supervisor's observations."
+        internshipCompetences(id: ID!): SupervisorCompetencesResponse! @authenticated
         "A student's open projects without worktime for the student's number of weekdays."
         worktimeReminders(studentId: ID!): WorktimeRemindersResponse! @authenticated
         "Teacher: old OSSI theme days for an OSSI 2 unit. fresh: fetch from the old OSSI now."

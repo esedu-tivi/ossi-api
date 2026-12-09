@@ -7,6 +7,7 @@ import { assertCanActForStudent, getRequester } from "../utils/requester.js";
 import { HttpError } from "../classes/HttpError.js";
 import { checkCommentContent, diaryCommentInclude, diaryCommentNotification, toDiaryComment } from "../utils/internship-diary.js";
 import { publishNotification } from "../redis.js";
+import { internshipCompetences } from "../utils/internship-competences.js";
 
 const router = express();
 
@@ -99,6 +100,22 @@ router.delete("/comments/:commentId", async (req, res, next) => {
     const comment = await findOwnTeacherComment(teacherId, parsePositive(req.params.commentId, "kommentti"))
     await prisma.internshipDiaryComment.delete({ where: { id: comment.id } })
     res.json({ status: 200, success: true })
+  } catch (error) {
+    next(error)
+  }
+})
+
+// The osaamiset of an internship's unit with what the student has gained and the job
+// supervisor's observations, for a teacher or the student (the id is the internship's).
+//
+//   GET /internship/:id/competences
+router.get("/:id/competences", parseId, async (req: RequestWithId, res, next) => {
+  try {
+    const internship = await prisma.internship.findUnique({ where: { id: req.id } })
+    if (!internship) throw new HttpError(404, "Harjoittelujaksoa ei löytynyt.")
+    if (internship.studentUserId == null) assertCanActForStudent(getRequester(req), -1)
+    else assertCanActForStudent(getRequester(req), internship.studentUserId)
+    res.json({ status: 200, success: true, competences: await internshipCompetences(internship) })
   } catch (error) {
     next(error)
   }

@@ -164,6 +164,9 @@ osaaminen). An observation is not an acknowledgement: teachers see the observati
 `studentCompetences(...).observations` (the student too) and acknowledge the osaaminen
 themselves (method `WORKPLACE`). Observations are logged as
 `INTERNSHIP_COMPETENCE_OBSERVATION`, without the comment.
+`internshipCompetences(id)` gives the same to a teacher or the student
+(`/internship/:id/competences`, the id is the internship's), for the teacher's internship
+page; a job supervisor cannot use it.
 
 `worktimeReminders(studentId)` reminds of workdays not written as it does of open
 projects without worktime, with the same setting (`worktimeReminderDays`, set by the

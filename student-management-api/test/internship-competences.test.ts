@@ -153,3 +153,21 @@ test('a whole unit acknowledged is shown to the supervisor', async () => {
   const response = await read().expect(200);
   assert.strictEqual(response.body.competences.unitCompletion.method, 'RECOGNITION');
 });
+
+test('a teacher and the student see the osaamiset of the internship with the observations; another student does not', async () => {
+  await observe(unitCompetences[0], { demonstrated: true, comment: '<p>Osaa.</p>' }).expect(200);
+  for (const headers of [authAs(teacher, 'TEACHER'), authAs(student, 'STUDENT')]) {
+    const response = await api.get(`/internship/${internship}/competences`).set(headers).expect(200);
+    assert.strictEqual(response.body.success, true, response.body.message);
+    const observed = requirementsOf(response.body).find(r => r.id === unitCompetences[0]) as unknown as { observation: { demonstrated: boolean, comment: string } };
+    assert.deepStrictEqual([observed.observation.demonstrated, observed.observation.comment], [true, '<p>Osaa.</p>']);
+  }
+  const stranger = await createTestUser('STUDENT');
+  try {
+    assert.strictEqual((await api.get(`/internship/${internship}/competences`).set(authAs(stranger, 'STUDENT'))).body.status, 403);
+  } finally {
+    await deleteTestUsers([stranger]);
+  }
+  assert.strictEqual((await api.get(`/internship/${noUnitInternship}/competences`).set(authAs(teacher, 'TEACHER')).expect(200)).body.competences, null);
+  assert.strictEqual((await api.get('/internship/999999999/competences').set(authAs(teacher, 'TEACHER'))).body.status, 404);
+});
