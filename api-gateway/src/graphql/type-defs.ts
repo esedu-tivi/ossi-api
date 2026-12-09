@@ -793,6 +793,89 @@ const newLocal = `#graphql
         message: String
         competences: [StudentCompetence!]
         unitCompletions: [StudentUnitCompletion!]
+        "The job supervisors' observations of the osaamiset in the student's internships, newest first."
+        observations: [CompetenceObservation!]
+    }
+
+    "A job supervisor's observation of an osaaminen in an internship. Not an acknowledgement: a teacher acknowledges the osaaminen."
+    type CompetenceObservation {
+        competenceRequirementId: ID!
+        internshipId: ID!
+        "Shown at work."
+        demonstrated: Boolean!
+        "HTML."
+        comment: String
+        "Empty when the writer has been removed."
+        author: DiaryCommentAuthor
+        "Given with studentCompetences."
+        workplaceName: String
+        createdAt: DateTime!
+        updatedAt: DateTime!
+    }
+
+    "How and when the student gained an osaaminen, as the job supervisor sees it (not the grounds)."
+    type SupervisorCompetenceAcknowledgement {
+        method: CompetenceMethod!
+        acknowledgedAt: DateTime!
+        "Gained in this internship."
+        thisInternship: Boolean!
+    }
+
+    type SupervisorCompetence {
+        id: ID!
+        description: String
+        "Empty when not gained yet."
+        acknowledgement: SupervisorCompetenceAcknowledgement
+        "This internship's observation; empty when none."
+        observation: CompetenceObservation
+    }
+
+    type SupervisorCompetenceGroup {
+        id: ID!
+        title: String
+        requirements: [SupervisorCompetence!]!
+    }
+
+    type SupervisorPeruste {
+        "The ePerusteet id of the peruste."
+        id: ID!
+        name: String
+    }
+
+    type SupervisorCompetenceUnit {
+        id: ID!
+        name: String
+        "Empty for a local unit."
+        peruste: SupervisorPeruste
+    }
+
+    type SupervisorUnitCompletion {
+        method: CompetenceMethod!
+        acknowledgedAt: DateTime!
+    }
+
+    "The osaamiset of the internship's qualification unit, in ePerusteet order."
+    type SupervisorCompetences {
+        unit: SupervisorCompetenceUnit!
+        "Set when the whole unit has been acknowledged."
+        unitCompletion: SupervisorUnitCompletion
+        groups: [SupervisorCompetenceGroup!]!
+    }
+
+    type SupervisorCompetencesResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        "Empty when the internship has no qualification unit."
+        competences: SupervisorCompetences
+    }
+
+    type CompetenceObservationResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        "Empty when the observation was removed (not shown and no comment)."
+        observation: CompetenceObservation
     }
 
     type AcknowledgeResponse {
@@ -1836,6 +1919,8 @@ const newLocal = `#graphql
         supervisorInternships: SupervisorInternshipsResponse! @authenticatedAsJobSupervisor
         "One of them with its workdays and comments."
         supervisorInternship(id: ID!): SupervisorInternshipResponse! @authenticatedAsJobSupervisor
+        "The osaamiset of the internship's unit: which the student has gained, and the job supervisor's observations."
+        supervisorInternshipCompetences(id: ID!): SupervisorCompetencesResponse! @authenticatedAsJobSupervisor
         "A student's open projects without worktime for the student's number of weekdays."
         worktimeReminders(studentId: ID!): WorktimeRemindersResponse! @authenticated
         "Teacher: old OSSI theme days for an OSSI 2 unit. fresh: fetch from the old OSSI now."
@@ -1985,6 +2070,8 @@ const newLocal = `#graphql
         reviewWorkday(internshipId: ID!, entryId: ID!, status: WorkdayReviewStatus, comment: String): SupervisorWorkdayResponse! @authenticatedAsJobSupervisor
         "A job supervisor approves the workdays as the student wrote them: those of entryIds still unreviewed."
         approveWorkdays(internshipId: ID!, entryIds: [ID!]!): ApproveWorkdaysResponse! @authenticatedAsJobSupervisor
+        "A job supervisor marks an osaaminen of the internship's unit shown at work and/or comments on it (HTML). Neither removes the observation."
+        setCompetenceObservation(internshipId: ID!, competenceId: ID!, demonstrated: Boolean!, comment: String): CompetenceObservationResponse! @authenticatedAsJobSupervisor
         markNotificationAsRead(id: ID!): MarkNotificationAsReadResponse! @authenticated
 
         createConversation(participantIds: [ID!]!): Conversation! @authenticated

@@ -44,6 +44,8 @@ export const ACTIVITY_ACTIONS = [
     "INTERNSHIP_VIEW",
     // A job supervisor approved, rejected or undid the review of workdays (logged by SMA)
     "INTERNSHIP_WORKDAY_REVIEW",
+    // A job supervisor marked or commented on an osaaminen of the internship (logged by SMA)
+    "INTERNSHIP_COMPETENCE_OBSERVATION",
 ] as const;
 
 export type ActivityAction = typeof ACTIVITY_ACTIONS[number];

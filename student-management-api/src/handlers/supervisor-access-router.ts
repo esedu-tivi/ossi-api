@@ -13,6 +13,10 @@
 //                                                                         required) or null to undo
 //   POST   /supervisor-access/internships/:id/approve-all                 { entryIds } the unreviewed
 //                                                                         workdays the supervisor saw
+//   GET    /supervisor-access/internships/:id/competences                 the unit's osaamiset: gained
+//                                                                         ones and the observations
+//   PUT    /supervisor-access/internships/:id/competences/:competenceId   { demonstrated, comment }
+//                                                                         the supervisor's observation
 //   PUT    /supervisor-access/comments/:commentId                         { content } own comment
 //   DELETE /supervisor-access/comments/:commentId                         own comment
 
@@ -26,6 +30,7 @@ import {
     MAX_APPROVE_ALL, checkCommentContent, diaryCommentInclude, diaryCommentNotification, parseReviewStatus,
     reviewedBySelect, supervisorInternshipsWhere, toDiaryComment, toWorkdayReview,
 } from "../utils/internship-diary.js";
+import { authorSelect, checkObservationComment, internshipCompetences, isUnitCompetence, toObservation } from "../utils/internship-competences.js";
 import { publishNotification } from "../redis.js";
 
 const router = express.Router();
@@ -292,6 +297,55 @@ router.post("/internships/:id/approve-all", async (req, res, next) => {
             });
         }
         res.json({ status: 200, success: true, approved: count });
+    } catch (error) {
+        next(error);
+    }
+});
+
+router.get("/internships/:id/competences", async (req, res, next) => {
+    try {
+        const session = await requireJobSupervisorSession(req);
+        const internship = await findOwnInternship(session.userId, parseParam(req.params.id, "harjoittelujakso"));
+        res.json({ status: 200, success: true, competences: await internshipCompetences(internship) });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// The supervisor marks an osaaminen shown at work and/or comments on it. Neither removes
+// the observation.
+router.put("/internships/:id/competences/:competenceId", async (req, res, next) => {
+    try {
+        const session = await requireJobSupervisorSession(req);
+        const internship = await findOwnInternship(session.userId, parseParam(req.params.id, "harjoittelujakso"));
+        const competenceRequirementId = parseParam(req.params.competenceId, "osaaminen");
+        if (internship.qualificationUnitId == null || !await isUnitCompetence(internship.qualificationUnitId, competenceRequirementId)) {
+            throw new HttpError(404, "Osaamista ei löytynyt harjoittelujakson tutkinnon osasta.");
+        }
+        if (typeof req.body?.demonstrated !== "boolean") throw new HttpError(400, "Kerro, onko osaaminen osoitettu.");
+        const demonstrated: boolean = req.body.demonstrated;
+        const comment = checkObservationComment(req.body?.comment);
+
+        const where = { internshipId_competenceRequirementId: { internshipId: internship.id, competenceRequirementId } };
+        let observation = null;
+        if (!demonstrated && !comment) {
+            await prisma.internshipCompetenceObservation.deleteMany({ where: { internshipId: internship.id, competenceRequirementId } });
+        } else {
+            observation = toObservation(await prisma.internshipCompetenceObservation.upsert({
+                where,
+                create: { internshipId: internship.id, competenceRequirementId, demonstrated, comment, authorId: session.userId },
+                update: { demonstrated, comment, authorId: session.userId },
+                include: { author: authorSelect },
+            }));
+        }
+
+        await logActivity({
+            action: "INTERNSHIP_COMPETENCE_OBSERVATION",
+            userId: session.userId,
+            subjectUserId: internship.studentUserId,
+            details: { internshipId: internship.id, competenceRequirementId, demonstrated, commented: !!comment },
+        });
+        res.json({ status: 200, success: true, observation });
     } catch (error) {
         next(error);
     }
