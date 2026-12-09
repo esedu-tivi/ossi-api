@@ -1164,6 +1164,39 @@ const newLocal = `#graphql
         qualificationUnitId: Int
     }
 
+    "A user's profile: a teacher's contact details and booking link, a student's GitHub, a home page and free text (HTML). A teacher's profile is seen by all users, a student's by the teachers and the student."
+    type UserProfile {
+        userId: ID!
+        firstName: String!
+        lastName: String!
+        email: String
+        "STUDENT or TEACHER."
+        scope: String!
+        "A teacher's role: ADMIN, TEACHER or COUNSELOR."
+        teacherRole: String
+        "A student's group."
+        groupName: String
+        "In teacherProfiles for a student: the teacher follows the student's group."
+        ownGroup: Boolean
+        about: String
+        contactInfo: String
+        bookingUrl: String
+        githubUrl: String
+        websiteUrl: String
+        updatedAt: DateTime
+    }
+
+    input UserProfileInput {
+        "HTML; empty clears it."
+        about: String
+        contactInfo: String
+        "http(s) addresses; https:// is added when missing."
+        bookingUrl: String
+        "A GitHub address or user name."
+        githubUrl: String
+        websiteUrl: String
+    }
+
     #--- End of Types ---
 
 
@@ -1851,6 +1884,20 @@ const newLocal = `#graphql
         parts: [FollowedPart!]!
     }
 
+    type UserProfileResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        profile: UserProfile
+    }
+
+    type UserProfilesResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        profiles: [UserProfile!]
+    }
+
     # --- End of Responses
 
 
@@ -1946,6 +1993,10 @@ const newLocal = `#graphql
     # --- Query & Mutation ---
 
     type Query {
+        "A user's profile, when the user may see it."
+        profile(userId: ID!): UserProfileResponse! @authenticated
+        "The teachers' profiles; for a student their group's teachers first."
+        teacherProfiles: UserProfilesResponse! @authenticated
         "The logged-in job supervisor's session; fails when it has ended or been revoked."
         jobSupervisorSession: JobSupervisorSessionResponse! @authenticatedAsJobSupervisor
         me: MeResponse! @authenticated
@@ -2040,6 +2091,8 @@ const newLocal = `#graphql
     }
 
     type Mutation {
+        "The user's own profile: the fields given are saved."
+        updateProfile(profile: UserProfileInput!): UserProfileResponse! @authenticated
 
         login(idToken: String!): LoginResponse!
 
