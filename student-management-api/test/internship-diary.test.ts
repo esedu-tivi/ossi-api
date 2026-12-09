@@ -179,7 +179,7 @@ describe('notification of a comment', () => {
   test('tells the student who commented on which workday, without the comment', () => {
     const payload = diaryCommentNotification({
       studentId: 42, internshipId: 5, entryId: 9, entryDate: new Date('2026-12-07T06:00:00Z'),
-      supervisor: { firstName: 'Maija', lastName: 'Ohjaaja' }, workplaceName: 'Yritys Oy',
+      commenter: { firstName: 'Maija', lastName: 'Ohjaaja' }, workplaceName: 'Yritys Oy',
     });
     assert.deepStrictEqual(payload.recipients, [42]);
     assert.strictEqual(payload.notification.type, 'DiaryComment');
@@ -191,7 +191,7 @@ describe('notification of a comment', () => {
   test('uses the day in Finland', () => {
     const payload = diaryCommentNotification({
       studentId: 42, internshipId: 5, entryId: 9, entryDate: new Date('2026-12-07T23:30:00Z'),
-      supervisor: { firstName: 'Maija', lastName: 'Ohjaaja' }, workplaceName: null,
+      commenter: { firstName: 'Maija', lastName: 'Ohjaaja' }, workplaceName: null,
     });
     assert.match(payload.notification.message, /8\.12\.2026/);
   });
@@ -336,8 +336,69 @@ describe('review of workdays', () => {
   test('the notification of a rejection tells to read the reason in the diary', () => {
     const { notification } = diaryCommentNotification({
       studentId: 1, internshipId: 2, entryId: 3, entryDate: new Date('2026-12-07T06:00:00Z'),
-      supervisor: { firstName: 'Maija', lastName: 'Ohjaaja' }, workplaceName: 'Yritys Oy', rejected: true,
+      commenter: { firstName: 'Maija', lastName: 'Ohjaaja' }, workplaceName: 'Yritys Oy', rejected: true,
     });
     assert.strictEqual(notification.message, 'Työpaikkaohjaaja Maija Ohjaaja hylkäsi työpäiväsi 7.12.2026. Katso syy työpäiväkirjasta.');
+  });
+});
+
+describe('teacher comments', () => {
+  const asTeacher = () => authAs(teacher, 'TEACHER');
+  const commentAsTeacher = (entryId: number, content: string, headers = asTeacher(), internshipId = internship) =>
+    api.post(`/internship/${internshipId}/entries/${entryId}/comments`).set(headers).send({ content });
+
+  test('a teacher comments on a workday; the student and the supervisor see who wrote it', async () => {
+    const entry = (await createWorkday(workday(-1))).body.entry;
+    const created = await commentAsTeacher(entry.id, '<p>Hyvä kuvaus.</p>').expect(200);
+    assert.strictEqual(created.body.success, true, created.body.message);
+    assert.deepStrictEqual(created.body.comment.author, { id: teacher, firstName: 'Testi', lastName: 'TEACHER', role: 'TEACHER' });
+
+    await api.post(`/supervisor-access/internships/${internship}/entries/${entry.id}/comments`).set(supervisorHeaders).send({ content: '<p>Samaa mieltä.</p>' }).expect(200);
+    const [seen] = (await api.get(`/worktime/students/${student}/entries?internshipId=${internship}`).set(asStudent()).expect(200)).body.entries;
+    assert.deepStrictEqual(seen.comments.map((c: { author: { role: string } }) => c.author.role), ['TEACHER', 'JOB_SUPERVISOR']);
+
+    const supervisorView = await api.get(`/supervisor-access/internships/${internship}`).set(supervisorHeaders).expect(200);
+    assert.strictEqual(supervisorView.body.internship.entries[0].comments[0].content, '<p>Hyvä kuvaus.</p>');
+  });
+
+  test('a teacher changes and removes only their own comments', async () => {
+    const entry = (await createWorkday(workday(-1))).body.entry;
+    const own = (await commentAsTeacher(entry.id, '<p>Eka</p>')).body.comment;
+    const supervisors = (await api.post(`/supervisor-access/internships/${internship}/entries/${entry.id}/comments`)
+      .set(supervisorHeaders).send({ content: '<p>Ohjaajan</p>' })).body.comment;
+
+    assert.strictEqual((await api.put(`/internship/comments/${supervisors.id}`).set(asTeacher()).send({ content: '<p>X</p>' })).body.status, 404);
+    assert.strictEqual((await api.delete(`/internship/comments/${supervisors.id}`).set(asTeacher())).body.status, 404);
+    // Nor does the supervisor change the teacher's.
+    assert.strictEqual((await api.put(`/supervisor-access/comments/${own.id}`).set(supervisorHeaders).send({ content: '<p>X</p>' })).body.status, 404);
+
+    const updated = await api.put(`/internship/comments/${own.id}`).set(asTeacher()).send({ content: '<p>Muutettu</p>' }).expect(200);
+    assert.strictEqual(updated.body.comment.content, '<p>Muutettu</p>');
+    await api.delete(`/internship/comments/${own.id}`).set(asTeacher()).expect(200);
+    assert.strictEqual(await prisma.internshipDiaryComment.count({ where: { id: own.id } }), 0);
+  });
+
+  test('only a teacher comments here, on a workday of the internship and with text', async () => {
+    const entry = (await createWorkday(workday(-1))).body.entry;
+    assert.strictEqual((await commentAsTeacher(entry.id, '<p>Hei</p>', asStudent())).body.status, 403);
+    assert.strictEqual((await commentAsTeacher(entry.id, '<p>Hei</p>', supervisorHeaders)).body.status, 403);
+    assert.strictEqual((await commentAsTeacher(entry.id, '<p></p>')).body.status, 400);
+    assert.strictEqual((await commentAsTeacher(entry.id, '<p>Hei</p>', asTeacher(), otherInternship)).body.status, 404);
+    const counselor = await createTestUser('TEACHER', 'COUNSELOR');
+    try {
+      assert.strictEqual((await commentAsTeacher(entry.id, '<p>Hei</p>', authAs(counselor, 'TEACHER'))).body.status, 403);
+    } finally {
+      await deleteTestUsers([counselor]);
+    }
+    assert.strictEqual(await prisma.internshipDiaryComment.count({ where: { entryId: entry.id } }), 0);
+  });
+
+  test('the notification of a teacher\'s comment names a teacher', () => {
+    const { notification } = diaryCommentNotification({
+      studentId: 1, internshipId: 2, entryId: 3, entryDate: new Date('2026-12-07T06:00:00Z'),
+      commenter: { firstName: 'Outi', lastName: 'Opettaja' }, workplaceName: 'Yritys Oy', byTeacher: true,
+    });
+    assert.strictEqual(notification.message, 'Opettaja Outi Opettaja kommentoi työpäivääsi 7.12.2026.');
+    assert.strictEqual(notification.supervisorName, 'Outi Opettaja');
   });
 });
