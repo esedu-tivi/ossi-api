@@ -190,6 +190,9 @@ const supervisorInternship = async (_, args: { id: string }, context) => {
 const supervisorInternshipCompetences = async (_, args: { id: string }, context) =>
     context.dataSources.studentManagementAPI.getSupervisorInternshipCompetences(args.id);
 
+const allInternships = async (_, __, context) =>
+    context.dataSources.studentManagementAPI.getAllInternships();
+
 const internshipCompetences = async (_, args: { id: string }, context) =>
     context.dataSources.studentManagementAPI.getInternshipCompetences(args.id);
 
@@ -292,6 +295,7 @@ export const Query = {
     supervisorInternship,
     supervisorInternshipCompetences,
     internshipCompetences,
+    allInternships,
     qualifications,
     qualification,
     qualificationUnit,

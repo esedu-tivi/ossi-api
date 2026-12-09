@@ -572,6 +572,53 @@ const newLocal = `#graphql
         entries: [SupervisorWorkday!]
     }
 
+    "CURRENT from the first to the last day (in Finland), UPCOMING before it (also without dates), ENDED after it."
+    enum InternshipStatus {
+        CURRENT
+        UPCOMING
+        ENDED
+    }
+
+    type InternshipOverviewStudent {
+        id: ID!
+        firstName: String!
+        lastName: String!
+        groupName: String
+    }
+
+    type InternshipOverviewJobSupervisor {
+        id: ID!
+        firstName: String!
+        lastName: String!
+        email: String
+        phoneNumber: String
+    }
+
+    "An internship in the list of all internships, for teachers."
+    type InternshipOverview {
+        id: ID!
+        startDate: DateTime
+        endDate: DateTime
+        status: InternshipStatus!
+        student: InternshipOverviewStudent
+        workplace: SupervisorWorkplace
+        jobSupervisor: InternshipOverviewJobSupervisor
+        teacher: SupervisorPerson
+        qualificationUnit: SupervisorQualificationUnit
+        workdayCount: Int!
+        "Workdays the job supervisor has not approved or rejected yet."
+        unreviewedCount: Int!
+        lastEntryAt: DateTime
+    }
+
+    type AllInternshipsResponse {
+        status: Int!
+        success: Boolean!
+        message: String
+        "Newest first."
+        internships: [InternshipOverview!]
+    }
+
     type SupervisorInternshipsResponse {
         status: Int!
         success: Boolean!
@@ -1951,6 +1998,8 @@ const newLocal = `#graphql
         workplaces: WorkplacesResponse! @authenticatedAsTeacher
         workplace(id: ID!): WorkplaceResponse! @authenticatedAsTeacher
         internships(studentId: ID!): InternshipsResponse! @authenticatedAsTeacher
+        "All internships: who is where, supervised by whom, and how the work diary goes."
+        allInternships: AllInternshipsResponse! @authenticatedAsTeacher
         "The logged-in student's own internships."
         myInternships: InternshipsResponse! @authenticatedAsStudent
         jobSupervisors: JobSupervisorsResponse! @authenticatedAsTeacher

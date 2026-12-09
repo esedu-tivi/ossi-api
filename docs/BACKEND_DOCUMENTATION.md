@@ -116,6 +116,14 @@ The JWT carries `sessionId`. The gateway lets a job supervisor reach only fields
 in the database. A revoked or ended session therefore gives no access even when its
 token has not expired.
 
+#### All internships
+
+`allInternships` (`GET /internship`, staff only) lists every internship, newest first, with
+the student and their group, the workplace, the job supervisor's contacts, the teacher, the
+unit, the diary's workday and unreviewed counts and the latest workday. `status` is by the
+day in Finland: `CURRENT` from the first to the last day, `UPCOMING` before it (also
+without dates), `ENDED` after it.
+
 #### Internship diary (työpäiväkirja)
 
 A workday of the diary is a worktime entry (`student_worktime_tracker`) with
