@@ -182,6 +182,24 @@ teacher; 0 or null = no reminders). `internships` lists the internships going on
 (Finnish time) whose latest workday is at least that many weekdays ago. Without workdays
 the count starts from the first day of the internship; today is not counted.
 
+#### What a teacher follows
+
+A teacher follows groups, units, themes, projects and tags (the settings page; changed only
+by the teacher themself, `/teachers/:id/...`). Themes are followed with `followedParts` and
+`updateFollowedPartAssigns` (`/teachers/:id/followedParts`, `updateFollowedParts`; table
+`_QualificationUnitPartToTeacher`), units with `teachingQualificationUnits` and
+`updateTeachingQualificationUnitAssigns`. The returns of the followed groups' students and of
+the projects of the followed units, themes, projects and tags are in the teacher's projects to
+review, and the teacher is notified of them (`utils/teacher-scope.ts`).
+
+The followers of a theme or its unit get a `CurriculumUpdateNotification` (`partId`,
+`unitId`, `projectId`, `message`) when a theme is added to the unit, edited (details,
+projects added, removed or reordered, moved to another unit) or removed, when a project of the
+theme is added or edited (details, taken into or out of use, added to or removed from
+themes), and the followers of a unit when its themes are reordered or it is taken into or out
+of use (`utils/curriculum-notifications.ts`). The teacher who made the change is not
+notified, and nothing is sent when nothing changed.
+
 ### 4) Notification API
 
 Base URL (host): `http://localhost:3001/notifications`

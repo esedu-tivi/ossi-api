@@ -12,6 +12,7 @@ import { HttpError } from "../classes/HttpError.js";
 import { checkIds, NeededType } from "../utils/checkIds.js";
 import { projectCompetenceRequirementsInclude, toCompetenceRequirements } from "../utils/competenceRequirements.js";
 import { logActivity } from "prisma-orm/activity";
+import { notifyCurriculumChange, projectEditMessage, type ProjectEdit } from "../utils/curriculum-notifications.js";
 
 const router = express();
 
@@ -269,7 +270,17 @@ router.post("/", async (req, res, next) => {
         }
 
 
-        console.log('parsedProject in api', parsedProject)
+        const themes = createdProject.parts.map(part => part.qualificationUnitParts)
+        if (themes.length > 0) {
+            await notifyCurriculumChange(
+                {
+                    message: `Uusi projekti "${createdProject.name}" lisättiin ${themes.length === 1 ? "teemaan" : "teemoihin"} ${themes.map(theme => `"${theme.name}"`).join(", ")}.`,
+                    partId: themes[0].id, unitId: themes[0].qualificationUnitId, projectId: createdProject.id,
+                },
+                { partIds: themes.map(theme => theme.id), unitIds: themes.map(theme => theme.qualificationUnitId) },
+                getRequester(req)?.id,
+            )
+        }
 
         res.json({
             status: 200,
@@ -305,6 +316,9 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
         checkIds(updatedProjectFields.includedInParts, NeededType.NUMBER)
         checkIds(updatedProjectFields.tags, NeededType.NUMBER)
 
+        // The project before the change, for telling the followers of its themes what changed.
+        let before: { name: string; description: string | null; materials: string | null; duration: number | null; isActive: boolean; type: string; themes: { id: number; name: string | null; qualificationUnitId: number | null }[] } | null = null
+
         const updatedProject = await prisma.$transaction(async (transaction) => {
             const projectToUpdate = await transaction.qualificationProject.findFirst({
                 where: { id: req.id },
@@ -320,6 +334,7 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
             if (!projectToUpdate) {
                 throw new HttpError(404, "Project not found.")
             }
+            before = { ...projectToUpdate, themes: projectToUpdate.parts.map(part => part.qualificationUnitParts) }
 
             const requirementIds = [...new Set(updatedProjectFields.competenceRequirements.map(Number))]
             const knownRequirementsCount = await transaction.qualificationCompetenceRequirement.count({
@@ -425,6 +440,30 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
                 competenceRequirements: toCompetenceRequirements(updatedProject.competenceRequirements)
             }
         })
+
+        if (before) {
+            const old = before as NonNullable<typeof before>
+            const themesAfter = updatedProject.parts as { id: number; name: string | null; qualificationUnitId: number | null }[]
+            const beforeIds = old.themes.map(theme => theme.id)
+            const afterIds = themesAfter.map(theme => theme.id)
+            const edit: ProjectEdit = {
+                name: updatedProject.name,
+                detailsChanged: old.name !== updatedProject.name || old.description !== updatedProject.description
+                    || old.materials !== updatedProject.materials || old.duration !== updatedProject.duration || old.type !== updatedProject.type,
+                addedTo: themesAfter.filter(theme => !beforeIds.includes(theme.id)).map(theme => theme.name ?? ""),
+                removedFrom: old.themes.filter(theme => !afterIds.includes(theme.id)).map(theme => theme.name ?? ""),
+                active: old.isActive !== updatedProject.isActive ? updatedProject.isActive : undefined,
+            }
+            const message = projectEditMessage(edit)
+            const themes = [...themesAfter, ...old.themes.filter(theme => !afterIds.includes(theme.id))]
+            if (message && themes.length > 0) {
+                await notifyCurriculumChange(
+                    { message, partId: themes[0].id, unitId: themes[0].qualificationUnitId, projectId: updatedProject.id },
+                    { partIds: themes.map(theme => theme.id), unitIds: themes.map(theme => theme.qualificationUnitId) },
+                    getRequester(req)?.id,
+                )
+            }
+        }
 
         res.json({
             status: 200,

@@ -1151,9 +1151,17 @@ const newLocal = `#graphql
 
     type QualificationUnitForTeacher {
         id: ID!,
-        qualificationId: ID!
+        "None for a local unit made in OSSI."
+        qualificationId: ID
         name: String!
-        scope: Int!
+        scope: Int
+    }
+
+    "A theme a teacher follows."
+    type FollowedPart {
+        id: ID!
+        name: String
+        qualificationUnitId: Int
     }
 
     #--- End of Types ---
@@ -1188,7 +1196,18 @@ const newLocal = `#graphql
         time: DateTime!
     }
 
-    union Notification = ProjectReturnNotification | ProjectUpdateNotification | ProjectStatusChangeNotification | NewUserNotification | DiaryCommentNotification
+    "A change of a theme, unit or project the teacher follows: the theme, project or unit it links to, and what changed."
+    type CurriculumUpdateNotification {
+        id: ID!
+        partId: ID
+        unitId: ID
+        projectId: ID
+        message: String!
+        hasBeenRead: Boolean!
+        time: DateTime!
+    }
+
+    union Notification = ProjectReturnNotification | ProjectUpdateNotification | ProjectStatusChangeNotification | NewUserNotification | DiaryCommentNotification | CurriculumUpdateNotification
 
     #--- End of Unions
 
@@ -1826,6 +1845,12 @@ const newLocal = `#graphql
         message: String!
     }
 
+    type FollowedPartsResponse {
+        success: Boolean!
+        status: Int!
+        parts: [FollowedPart!]!
+    }
+
     # --- End of Responses
 
 
@@ -2010,6 +2035,8 @@ const newLocal = `#graphql
         "Teacher: all student groups, by name."
         studentGroups: StudentGroupsResponse! @authenticatedAsTeacher
         teachingQualificationUnits(teacherId: ID!): TeachingQualificationUnitsResponse! @authenticatedAsTeacher
+        "The themes a teacher follows: their changes and the returns of their projects."
+        followedParts(teacherId: ID!): FollowedPartsResponse! @authenticatedAsTeacher
     }
 
     type Mutation {
@@ -2165,6 +2192,8 @@ const newLocal = `#graphql
         editInternship(internshipId: ID!, internship: InternshipInput!): EditInternshipResponse! @authenticatedAsTeacher
 
         updateTeachingQualificationUnitAssigns(teacherId: ID!, assignQualificationUnitIds: [ID!]!, unassignQualificationUnitIds: [ID!]! ): UpdateTeachingQualificationUnitsResponse! @authenticatedAsTeacher
+        "A teacher follows themes, or stops following them; only their own."
+        updateFollowedPartAssigns(teacherId: ID!, assignPartIds: [ID!]!, unassignPartIds: [ID!]!): UpdateTeachingQualificationUnitsResponse! @authenticatedAsTeacher
     }
 
     # --- End of Query & Mutation ---

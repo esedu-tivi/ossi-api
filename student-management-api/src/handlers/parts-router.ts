@@ -5,6 +5,8 @@ import { type RequestWithId } from "../types.js";
 import { checkRequiredFields } from "../utils/checkRequiredFields.js";
 import { HttpError } from "../classes/HttpError.js";
 import { projectCompetenceRequirementsInclude, toCompetenceRequirements } from "../utils/competenceRequirements.js";
+import { getRequester } from "../utils/requester.js";
+import { curriculumRecipients, notifyCurriculumChange, sendCurriculumChange, themeEdit, themeEditMessage, themeSnapshot, unitName } from "../utils/curriculum-notifications.js";
 
 interface BasePartBody {
     name: string,
@@ -127,6 +129,12 @@ router.post("/", async (req, res, next) => {
             return part
         })
 
+        await notifyCurriculumChange(
+            { message: `Tutkinnonosaan "${await unitName(part.qualificationUnitId) ?? ""}" lisättiin teema "${part.name}".`, partId: part.id, unitId: part.qualificationUnitId },
+            { unitIds: [part.qualificationUnitId] },
+            getRequester(req)?.id,
+        )
+
         res.json({
             status: 200,
             success: true,
@@ -148,6 +156,17 @@ router.post("/delete", async (req, res, next) => {
         if (ids.length === 0 || ids.some(id => !Number.isInteger(id))) {
             throw new HttpError(400, "ids must be a non-empty list of theme ids")
         }
+
+        // The followers of the themes are found before the themes and their follows are gone.
+        const toDelete = await prisma.qualificationUnitPart.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, qualificationUnitId: true } })
+        const byUnit = new Map<number | null, typeof toDelete>()
+        for (const part of toDelete) byUnit.set(part.qualificationUnitId, [...(byUnit.get(part.qualificationUnitId) ?? []), part])
+        const editorId = getRequester(req)?.id
+        const notices = await Promise.all([...byUnit].map(async ([unitId, parts]) => ({
+            unitId,
+            parts,
+            recipients: await curriculumRecipients({ partIds: parts.map(part => part.id), unitIds: [unitId] }, editorId),
+        })))
 
         const deleted = await prisma.$transaction(async (transaction) => {
             const parts = await transaction.qualificationUnitPart.findMany({ where: { id: { in: ids } } })
@@ -176,6 +195,14 @@ router.post("/delete", async (req, res, next) => {
             return parts.length
         })
 
+        for (const { unitId, parts, recipients } of notices) {
+            const names = parts.map(part => `"${part.name}"`).join(", ")
+            sendCurriculumChange({
+                message: `Tutkinnonosasta "${await unitName(unitId) ?? ""}" poistettiin ${parts.length === 1 ? "teema" : "teemat"} ${names}.`,
+                unitId,
+            }, recipients)
+        }
+
         res.json({
             status: 200,
             success: true,
@@ -201,6 +228,8 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
         if (missingFields.length) {
             throw new HttpError(400, `missing required fields: ${missingFields}`)
         }
+
+        const before = await themeSnapshot(req.id)
 
         const updatedPart = await prisma.$transaction(async (transaction) => {
             const updatedPartFields: Partial<QualificationUnitPart> = {
@@ -243,7 +272,18 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
             return updatedPart
         })
 
-        console.log('updatedPart:', updatedPart)
+        const after = await themeSnapshot(req.id)
+        if (before && after) {
+            const movedTo = before.qualificationUnitId !== after.qualificationUnitId ? await unitName(after.qualificationUnitId) : null
+            const message = themeEditMessage(themeEdit(before, after, movedTo))
+            if (message) {
+                await notifyCurriculumChange(
+                    { message, partId: req.id, unitId: after.qualificationUnitId },
+                    { partIds: [req.id], unitIds: [before.qualificationUnitId, after.qualificationUnitId] },
+                    getRequester(req)?.id,
+                )
+            }
+        }
 
         res.json({
             status: 200,

@@ -202,6 +202,7 @@ model QualificationUnitPart {
   unitOrderIndex      Int?                                 @map("unit_order_index")
   projects            QualificationProjectsPartsRelation[]
   qualificationUnits  QualificationUnit?                   @relation(fields: [qualificationUnitId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  followers           Teacher[]
 
   @@map("qualification_unit_parts")
 }
@@ -351,6 +352,8 @@ model Teacher {
   users                        User                         @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   teachingQualificationProject QualificationProject[]
   teachingQualificationUnit    QualificationUnit[]
+  /// Themes the teacher follows: their changes and the returns of their projects.
+  followedParts                QualificationUnitPart[]
   projectTagFilter             QualificationProjectTag[]
   studentGroups                StudentGroup[]
   studentInternships           Internship[]

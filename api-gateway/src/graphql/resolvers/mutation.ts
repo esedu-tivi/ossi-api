@@ -298,6 +298,10 @@ const updateTeachingQualificationUnitAssigns = async (parent, args, context, inf
     return await context.dataSources.studentManagementAPI.updateTeachingQualificationUnits(args);
 }
 
+const updateFollowedPartAssigns = async (_, args, context) => {
+    return await context.dataSources.studentManagementAPI.updateFollowedParts(args);
+}
+
 export const Mutation = {
     login,
     devLogin,
@@ -374,4 +378,5 @@ export const Mutation = {
     unassignTags,
     updateTagAssigns,
     updateTeachingQualificationUnitAssigns,
+    updateFollowedPartAssigns,
 }
