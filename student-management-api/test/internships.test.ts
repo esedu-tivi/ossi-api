@@ -5,6 +5,7 @@ import supertest from 'supertest';
 import prisma from 'prisma-orm';
 import app from '../src/app.js';
 import { authAs, createTestUser, deleteTestUsers } from './test-helper.js';
+import { internshipStatus } from '../src/handlers/internship-router.js';
 
 const api = supertest(app);
 let student: number, other: number, teacher: number, supervisor: number, workplace: number, internship: number;
@@ -46,5 +47,44 @@ describe('internships of a student', () => {
   test('a teacher sees the student\'s internships', async () => {
     const response = await api.get(`/internship/${student}`).set(authAs(teacher, 'TEACHER')).expect(200);
     assert.strictEqual(response.body.internships.length, 1);
+  });
+});
+
+describe('all internships', () => {
+  test('a teacher sees all internships with the student, workplace, supervisor and diary', async () => {
+    await prisma.worktimeEntries.create({
+      data: { studentId: student, internshipId: internship, startDate: new Date('2026-12-01T06:00:00Z'), endDate: new Date('2026-12-01T14:00:00Z'), description: '<p>Päivä</p>' },
+    });
+    try {
+      const response = await api.get('/internship').set(authAs(teacher, 'TEACHER')).expect(200);
+      assert.strictEqual(response.body.success, true, response.body.message);
+      const row = response.body.internships.find((r: { id: number }) => r.id === internship);
+      assert.ok(row, 'the internship is listed');
+      assert.strictEqual(row.student.id, student);
+      assert.strictEqual(row.workplace.name, 'Yritys Oy');
+      assert.strictEqual(row.jobSupervisor.phoneNumber, '040 123 4567');
+      assert.strictEqual(row.teacher.id, teacher);
+      assert.deepStrictEqual([row.workdayCount, row.unreviewedCount], [1, 1]);
+      assert.strictEqual(row.lastEntryAt, '2026-12-01T06:00:00.000Z');
+      assert.ok(['CURRENT', 'UPCOMING', 'ENDED'].includes(row.status));
+    } finally {
+      await prisma.worktimeEntries.deleteMany({ where: { internshipId: internship } });
+    }
+  });
+
+  test('students and job supervisors do not see the list', async () => {
+    assert.strictEqual((await api.get('/internship').set(authAs(student, 'STUDENT'))).body.status, 403);
+    assert.strictEqual((await api.get('/internship').set(authAs(supervisor, 'JOB_SUPERVISOR'))).body.status, 403);
+  });
+
+  test('the status is by the day in Finland', () => {
+    const internship = { startDate: new Date('2026-12-07T00:00:00Z'), endDate: new Date('2026-12-18T00:00:00Z') };
+    const at = (iso: string) => internshipStatus(internship, new Date(iso));
+    assert.strictEqual(at('2026-12-06T22:30:00Z'), 'CURRENT'); // Sunday in UTC, 0.30 on Monday in Finland
+    assert.strictEqual(at('2026-12-06T12:00:00Z'), 'UPCOMING');
+    assert.strictEqual(at('2026-12-18T20:00:00Z'), 'CURRENT'); // the last day
+    assert.strictEqual(at('2026-12-18T22:30:00Z'), 'ENDED'); // Saturday in Finland
+    assert.strictEqual(internshipStatus({ startDate: null, endDate: null }, new Date()), 'UPCOMING');
+    assert.strictEqual(internshipStatus({ startDate: new Date('2026-01-01'), endDate: null }, new Date('2026-12-09')), 'CURRENT');
   });
 });

@@ -735,6 +735,10 @@ class StudentManagementAPI extends RESTDataSource {
         )
     }
 
+    async getAllInternships() {
+        return this.get(this.baseURL + `/internship`)
+    }
+
     async getInternshipCompetences(id: string) {
         return this.get(this.baseURL + `/internship/${encodeURIComponent(id)}/competences`)
     }

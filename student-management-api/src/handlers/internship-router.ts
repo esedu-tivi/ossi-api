@@ -8,6 +8,7 @@ import { HttpError } from "../classes/HttpError.js";
 import { checkCommentContent, diaryCommentInclude, diaryCommentNotification, toDiaryComment } from "../utils/internship-diary.js";
 import { publishNotification } from "../redis.js";
 import { internshipCompetences } from "../utils/internship-competences.js";
+import { finnishDate } from "../utils/worktime.js";
 
 const router = express();
 
@@ -100,6 +101,63 @@ router.delete("/comments/:commentId", async (req, res, next) => {
     const comment = await findOwnTeacherComment(teacherId, parsePositive(req.params.commentId, "kommentti"))
     await prisma.internshipDiaryComment.delete({ where: { id: comment.id } })
     res.json({ status: 200, success: true })
+  } catch (error) {
+    next(error)
+  }
+})
+
+// All internships for teachers (and counselors): who is where, supervised by whom, and how
+// the work diary goes. The status is by the day in Finland: CURRENT from the first to the
+// last day, UPCOMING before it (also without dates), ENDED after it.
+//
+//   GET /internship
+export type InternshipStatus = "CURRENT" | "UPCOMING" | "ENDED"
+
+export function internshipStatus(internship: { startDate: Date | null, endDate: Date | null }, now = new Date()): InternshipStatus {
+  const today = finnishDate(now)
+  if (internship.endDate && finnishDate(internship.endDate) < today) return "ENDED"
+  if (!internship.startDate || finnishDate(internship.startDate) > today) return "UPCOMING"
+  return "CURRENT"
+}
+
+const person = (user: { id: number, firstName: string, lastName: string } | null | undefined) =>
+  user ? { id: user.id, firstName: user.firstName, lastName: user.lastName } : null
+
+router.get("/", async (req, res, next) => {
+  try {
+    const requester = getRequester(req)
+    if (requester && requester.type !== "TEACHER") throw new HttpError(403, "Vain henkilökunta näkee kaikki harjoittelujaksot.")
+    const userSelect = { select: { id: true, firstName: true, lastName: true } }
+    const internships = await prisma.internship.findMany({
+      include: {
+        student: { select: { users: userSelect, group: { select: { groupName: true } } } },
+        jobSupervisor: { select: { users: { select: { id: true, firstName: true, lastName: true, email: true, phoneNumber: true } } } },
+        teacher: { select: { users: userSelect } },
+        workplace: { select: { id: true, name: true } },
+        qualificationUnit: { select: { id: true, name: true } },
+        worktimeEntries: { select: { startDate: true, reviewStatus: true } },
+      },
+      orderBy: [{ startDate: "desc" }, { id: "desc" }],
+    })
+    const now = new Date()
+    res.json({
+      status: 200,
+      success: true,
+      internships: internships.map(internship => ({
+        id: internship.id,
+        startDate: internship.startDate,
+        endDate: internship.endDate,
+        status: internshipStatus(internship, now),
+        student: internship.student ? { ...person(internship.student.users)!, groupName: internship.student.group?.groupName ?? null } : null,
+        workplace: internship.workplace,
+        jobSupervisor: internship.jobSupervisor ? internship.jobSupervisor.users : null,
+        teacher: person(internship.teacher?.users),
+        qualificationUnit: internship.qualificationUnit,
+        workdayCount: internship.worktimeEntries.length,
+        unreviewedCount: internship.worktimeEntries.filter(entry => entry.reviewStatus == null).length,
+        lastEntryAt: internship.worktimeEntries.reduce<Date | null>((last, entry) => !last || entry.startDate > last ? entry.startDate : last, null),
+      })),
+    })
   } catch (error) {
     next(error)
   }
