@@ -1,5 +1,6 @@
 import axios from "axios"
 import { type Resolver } from "../resolver.js"
+import { type ForStudent } from "./for-student.js"
 
 const includedInQualificationUnitParts: Resolver<{ id: number }, null> = async (parent, _, context) => {
     return await context.dataSources.studentManagementAPI.getProjectIncludedInQualificationUnitParts(parent.id);
@@ -25,11 +26,15 @@ const projectField = (field: "type" | "passPercent" | "groupMin" | "groupMax", f
     };
 
 // For a student, whether a test is open to them (#83); the service reads the student from the token.
-const testAccess: Resolver<ProjectParent & Record<string, unknown>, null> = async (parent, args, context) => {
-    if (context.user?.type !== "STUDENT") return null;
+// A teacher sees it on a student's board, where the project came through Student.assignedQualificationUnits.
+const testAccess: Resolver<ProjectParent & ForStudent & Record<string, unknown>, null> = async (parent, args, context) => {
+    const studentId = context.user?.type === "STUDENT" ? undefined
+        : context.user?.type === "TEACHER" && parent.forStudentId != null ? String(parent.forStudentId)
+        : null;
+    if (studentId === null) return null;
     const type = await projectField("type", "NORMAL")(parent, args, context);
     if (type !== "TEST") return null;
-    const access = await context.dataSources.studentManagementAPI.getTestAccess(parent.id);
+    const access = await context.dataSources.studentManagementAPI.getTestAccess(parent.id, studentId);
     return access?.success ? access : null;
 };
 
