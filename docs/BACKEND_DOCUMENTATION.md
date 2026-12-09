@@ -200,6 +200,19 @@ themes), and the followers of a unit when its themes are reordered or it is take
 of use (`utils/curriculum-notifications.ts`). The teacher who made the change is not
 notified, and nothing is sent when nothing changed.
 
+#### Profiles
+
+A user writes their own profile (`user_profiles`, `/profiles/:id`; gateway `profile(userId)`,
+`updateProfile(profile)`, which always saves the token's user): a teacher's contact details
+(`contactInfo`, plain text), booking link (`bookingUrl`), a student's GitHub (`githubUrl`; a
+user name becomes `https://github.com/<name>`), a home page (`websiteUrl`) and free text
+(`about`, HTML sanitized by the user interface). Links must be http(s); `https://` is added
+when missing. A field not given is kept, an empty one is cleared. A teacher's profile is seen
+by all students and teachers, a student's by the teachers and the student
+(`utils/profile.ts`). `teacherProfiles` (`/profiles/teachers`) lists the approved,
+non-archived staff; for a student the teachers who follow the student's group come first
+(`ownGroup`).
+
 ### 4) Notification API
 
 Base URL (host): `http://localhost:3001/notifications`
