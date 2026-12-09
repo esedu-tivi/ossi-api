@@ -224,6 +224,15 @@ const updateDiaryComment = async (_: unknown, args: { id: string, content: strin
 const deleteDiaryComment = async (_: unknown, args: { id: string }, context) =>
     context.dataSources.studentManagementAPI.deleteDiaryComment(args.id);
 
+const createTeacherDiaryComment = async (_: unknown, args: { internshipId: string, entryId: string, content: string }, context) =>
+    context.dataSources.studentManagementAPI.createTeacherDiaryComment(args.internshipId, args.entryId, args.content);
+
+const updateTeacherDiaryComment = async (_: unknown, args: { id: string, content: string }, context) =>
+    context.dataSources.studentManagementAPI.updateTeacherDiaryComment(args.id, args.content);
+
+const deleteTeacherDiaryComment = async (_: unknown, args: { id: string }, context) =>
+    context.dataSources.studentManagementAPI.deleteTeacherDiaryComment(args.id);
+
 const reviewWorkday = async (_: unknown, args: { internshipId: string, entryId: string, status?: string | null, comment?: string | null }, context) =>
     context.dataSources.studentManagementAPI.reviewWorkday(args.internshipId, args.entryId, args.status ?? null, args.comment);
 
@@ -304,6 +313,9 @@ export const Mutation = {
     updateDiaryComment,
     deleteDiaryComment,
     reviewWorkday,
+    createTeacherDiaryComment,
+    updateTeacherDiaryComment,
+    deleteTeacherDiaryComment,
     approveWorkdays,
     setCompetenceObservation,
     setUpStudent,

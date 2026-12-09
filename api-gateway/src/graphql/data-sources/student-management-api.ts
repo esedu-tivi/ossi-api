@@ -713,6 +713,21 @@ class StudentManagementAPI extends RESTDataSource {
         return this.delete(this.baseURL + `/supervisor-access/comments/${encodeURIComponent(id)}`)
     }
 
+    async createTeacherDiaryComment(internshipId: string, entryId: string, content: string) {
+        return this.post(
+            this.baseURL + `/internship/${encodeURIComponent(internshipId)}/entries/${encodeURIComponent(entryId)}/comments`,
+            { body: { content } }
+        )
+    }
+
+    async updateTeacherDiaryComment(id: string, content: string) {
+        return this.put(this.baseURL + `/internship/comments/${encodeURIComponent(id)}`, { body: { content } })
+    }
+
+    async deleteTeacherDiaryComment(id: string) {
+        return this.delete(this.baseURL + `/internship/comments/${encodeURIComponent(id)}`)
+    }
+
     async reviewWorkday(internshipId: string, entryId: string, status: string | null, comment?: string | null) {
         return this.put(
             this.baseURL + `/supervisor-access/internships/${encodeURIComponent(internshipId)}/entries/${encodeURIComponent(entryId)}/review`,

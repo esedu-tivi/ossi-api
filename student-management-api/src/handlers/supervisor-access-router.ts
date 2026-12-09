@@ -212,7 +212,7 @@ router.post("/internships/:id/entries/:entryId/comments", async (req, res, next)
             internshipId: internship.id,
             entryId: entry.id,
             entryDate: entry.startDate,
-            supervisor: session.user,
+            commenter: session.user,
             workplaceName: internship.workplace?.name ?? null,
         }));
         res.json({ status: 200, success: true, comment: toDiaryComment(comment) });
@@ -260,7 +260,7 @@ router.put("/internships/:id/entries/:entryId/review", async (req, res, next) =>
                 internshipId: internship.id,
                 entryId: entry.id,
                 entryDate: entry.startDate,
-                supervisor: session.user,
+                commenter: session.user,
                 workplaceName: internship.workplace?.name ?? null,
                 rejected: status === "REJECTED",
             }));

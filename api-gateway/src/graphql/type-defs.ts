@@ -495,6 +495,8 @@ const newLocal = `#graphql
         id: ID!
         firstName: String!
         lastName: String!
+        "Of a diary comment's writer: JOB_SUPERVISOR or TEACHER. Empty elsewhere."
+        role: String
     }
 
     type DiaryCommentResponse {
@@ -2066,6 +2068,12 @@ const newLocal = `#graphql
         updateDiaryComment(id: ID!, content: String!): DiaryCommentResponse! @authenticatedAsJobSupervisor
         "A job supervisor removes their own comment."
         deleteDiaryComment(id: ID!): DiaryCommentResponse! @authenticatedAsJobSupervisor
+        "A teacher comments on a workday of a student's internship diary (HTML); the student is notified."
+        createTeacherDiaryComment(internshipId: ID!, entryId: ID!, content: String!): DiaryCommentResponse! @authenticatedAsTeacher
+        "A teacher changes their own diary comment."
+        updateTeacherDiaryComment(id: ID!, content: String!): DiaryCommentResponse! @authenticatedAsTeacher
+        "A teacher removes their own diary comment."
+        deleteTeacherDiaryComment(id: ID!): DiaryCommentResponse! @authenticatedAsTeacher
         "A job supervisor approves or rejects a workday, or undoes the decision with null. A rejection needs a comment (HTML), which the student is notified of."
         reviewWorkday(internshipId: ID!, entryId: ID!, status: WorkdayReviewStatus, comment: String): SupervisorWorkdayResponse! @authenticatedAsJobSupervisor
         "A job supervisor approves the workdays as the student wrote them: those of entryIds still unreviewed."

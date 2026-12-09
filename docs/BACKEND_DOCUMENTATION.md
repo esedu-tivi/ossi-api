@@ -134,6 +134,13 @@ logged as `INTERNSHIP_VIEW`. A new comment (not a changed one) sends the student
 workday, not the comment itself. Texts are stored as HTML and sanitized by the user interface
 when shown.
 
+A teacher (role ADMIN or TEACHER) comments on the workdays too, on the teacher's internship
+page: `createTeacherDiaryComment`, `updateTeacherDiaryComment`, `deleteTeacherDiaryComment`
+(`/internship/:id/entries/:entryId/comments`, `/internship/comments/:commentId`); each
+writer changes and removes only their own comments. A comment's `author.role` tells who
+wrote it (`JOB_SUPERVISOR` or `TEACHER`). The student's notification says "Opettaja …" for
+a teacher's comment; its `supervisorName` is the commenter's name.
+
 The job supervisor reviews the workdays (`review_status`, `reviewed_at`, `reviewed_by_id`;
 empty = not reviewed yet). `reviewWorkday` approves or rejects one workday, or undoes the
 decision with `status: null`; a rejection needs a reason, which is saved as a comment and

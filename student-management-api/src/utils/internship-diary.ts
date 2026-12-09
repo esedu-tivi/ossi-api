@@ -1,6 +1,7 @@
 // The internship diary (työpäiväkirja): a workday is a worktime entry of the internship,
 // and its description is the diary text. The job supervisor can comment on the workdays
-// and approve or reject them. Texts are HTML; the user interface sanitizes them when shown.
+// and approve or reject them; the student's teachers can comment too. Texts are HTML; the
+// user interface sanitizes them when shown.
 
 import { ACCESS_AFTER_END_MS } from "prisma-orm/job-supervisor-session";
 import { HttpError } from "../classes/HttpError.js";
@@ -36,18 +37,26 @@ export const toWorkdayReview = (entry: {
 /** The comments of an entry, oldest first, with their writer. */
 export const diaryCommentInclude = {
     orderBy: { createdAt: "asc" as const },
-    include: { author: { select: { id: true, firstName: true, lastName: true } } },
+    include: { author: { select: { id: true, firstName: true, lastName: true, scope: true } } },
 };
+
+/** Who wrote a comment: the job supervisor or a teacher. */
+export type CommenterRole = "JOB_SUPERVISOR" | "TEACHER";
 
 export const toDiaryComment = (comment: {
     id: number, content: string, createdAt: Date, updatedAt: Date,
-    author: { id: number, firstName: string, lastName: string } | null,
+    author: { id: number, firstName: string, lastName: string, scope: string } | null,
 }) => ({
     id: comment.id,
     content: comment.content,
     createdAt: comment.createdAt,
     updatedAt: comment.updatedAt,
-    author: comment.author,
+    author: comment.author ? {
+        id: comment.author.id,
+        firstName: comment.author.firstName,
+        lastName: comment.author.lastName,
+        role: (comment.author.scope === "JOB_SUPERVISOR" ? "JOB_SUPERVISOR" : "TEACHER") as CommenterRole,
+    } : null,
 });
 
 /** The text of a comment, or a 400 when it is empty or too long. */
@@ -70,16 +79,17 @@ export const supervisorInternshipsWhere = (userId: number, now = new Date()) => 
 const TIME_ZONE = "Europe/Helsinki";
 
 /**
- * The notification the student gets when the job supervisor comments on a workday, or
- * rejects it with a reason (a comment). Only who and which day: the comment itself is
- * read on the diary page.
+ * The notification the student gets when the job supervisor or a teacher comments on a
+ * workday, or the supervisor rejects it with a reason (a comment). Only who and which day:
+ * the comment itself is read on the diary page. `supervisorName` is the commenter's name.
  */
 export const diaryCommentNotification = (comment: {
     studentId: number, internshipId: number, entryId: number, entryDate: Date,
-    supervisor: { firstName: string, lastName: string }, workplaceName: string | null,
-    rejected?: boolean,
+    commenter: { firstName: string, lastName: string }, workplaceName: string | null,
+    rejected?: boolean, byTeacher?: boolean,
 }) => {
-    const supervisorName = `${comment.supervisor.firstName} ${comment.supervisor.lastName}`;
+    const supervisorName = `${comment.commenter.firstName} ${comment.commenter.lastName}`;
+    const who = comment.byTeacher ? "Opettaja" : "Työpaikkaohjaaja";
     const day = comment.entryDate.toLocaleDateString("fi-FI", { timeZone: TIME_ZONE });
     return {
         recipients: [comment.studentId],
@@ -91,8 +101,8 @@ export const diaryCommentNotification = (comment: {
             supervisorName,
             workplaceName: comment.workplaceName,
             message: comment.rejected
-                ? `Työpaikkaohjaaja ${supervisorName} hylkäsi työpäiväsi ${day}. Katso syy työpäiväkirjasta.`
-                : `Työpaikkaohjaaja ${supervisorName} kommentoi työpäivääsi ${day}.`,
+                ? `${who} ${supervisorName} hylkäsi työpäiväsi ${day}. Katso syy työpäiväkirjasta.`
+                : `${who} ${supervisorName} kommentoi työpäivääsi ${day}.`,
         },
     };
 };
