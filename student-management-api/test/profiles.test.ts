@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import supertest from 'supertest';
 import prisma from 'prisma-orm';
 import app from '../src/app.js';
-import { githubUrl, parseProfile, profileUrl } from '../src/utils/profile.js';
+import { githubUrl, parseProfile, phoneNumber, profileUrl } from '../src/utils/profile.js';
 import { authAs, createTestUser, deleteTestUsers } from './test-helper.js';
 
 const api = supertest(app);
@@ -51,10 +51,21 @@ test('links are http(s) addresses, and a GitHub user name becomes an address', (
   assert.throws(() => parseProfile({ about: 'x'.repeat(20_001) }), /liian pitkä/);
 });
 
+test('a phone number is kept as written, its spaces tidied', () => {
+  assert.strictEqual(phoneNumber(' 040  123 4567 '), '040 123 4567');
+  assert.strictEqual(phoneNumber('+358 (0)40-123 4567'), '+358 (0)40-123 4567');
+  assert.strictEqual(phoneNumber(''), null);
+  assert.strictEqual(phoneNumber(null), null);
+  for (const bad of ['040 123 abc', '1234', '12+345678', '1'.repeat(16), 'tel:0401234567']) {
+    assert.throws(() => phoneNumber(bad), /Puhelinnumero/, bad);
+  }
+});
+
 test('a teacher writes their profile, and students and teachers see it', async () => {
   const saved = await put(teacher, teacher, 'TEACHER', {
-    contactInfo: 'p. 040 123 4567\nB-talo 201', bookingUrl: 'outlook.office.com/book/opettaja', about: '<p>Ohjelmoinnin opettaja</p>',
+    contactInfo: 'p. 040 123 4567\nB-talo 201', phone: '040 123 4567', bookingUrl: 'outlook.office.com/book/opettaja', about: '<p>Ohjelmoinnin opettaja</p>',
   });
+  assert.strictEqual(saved.body.profile.phone, '040 123 4567');
   assert.strictEqual(saved.body.success, true);
   assert.strictEqual(saved.body.profile.bookingUrl, 'https://outlook.office.com/book/opettaja');
 
@@ -63,6 +74,7 @@ test('a teacher writes their profile, and students and teachers see it', async (
     assert.strictEqual(seen.body.success, true);
     assert.strictEqual(seen.body.profile.contactInfo, 'p. 040 123 4567\nB-talo 201');
     assert.strictEqual(seen.body.profile.teacherRole, 'TEACHER');
+    assert.strictEqual(seen.body.profile.phone, '040 123 4567');
   }
 
   // A field not given is kept; an empty one is cleared.

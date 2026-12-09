@@ -1180,6 +1180,8 @@ const newLocal = `#graphql
         ownGroup: Boolean
         about: String
         contactInfo: String
+        "As written, e.g. 040 123 4567."
+        phone: String
         bookingUrl: String
         githubUrl: String
         websiteUrl: String
@@ -1190,6 +1192,8 @@ const newLocal = `#graphql
         "HTML; empty clears it."
         about: String
         contactInfo: String
+        "Digits, spaces, + - and parentheses, 5-15 digits; empty clears it."
+        phone: String
         "http(s) addresses; https:// is added when missing."
         bookingUrl: String
         "A GitHub address or user name."

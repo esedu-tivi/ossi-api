@@ -204,7 +204,8 @@ notified, and nothing is sent when nothing changed.
 
 A user writes their own profile (`user_profiles`, `/profiles/:id`; gateway `profile(userId)`,
 `updateProfile(profile)`, which always saves the token's user): a teacher's contact details
-(`contactInfo`, plain text), booking link (`bookingUrl`), a student's GitHub (`githubUrl`; a
+(`contactInfo`, plain text), phone number (`phone`, digits, spaces, `+`, `-` and parentheses,
+5–15 digits, kept as written), booking link (`bookingUrl`), a student's GitHub (`githubUrl`; a
 user name becomes `https://github.com/<name>`), a home page (`websiteUrl`) and free text
 (`about`, HTML sanitized by the user interface). Links must be http(s); `https://` is added
 when missing. A field not given is kept, an empty one is cleared. A teacher's profile is seen

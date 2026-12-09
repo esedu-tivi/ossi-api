@@ -400,8 +400,10 @@ model UserProfile {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// Free text, HTML.
   about       String?
-  /// Plain text, e.g. phone number, room and when to reach.
+  /// Plain text, e.g. room and when to reach.
   contactInfo String?  @map("contact_info") @db.VarChar(1000)
+  /// As written, e.g. "040 123 4567"; shown as a tel: link.
+  phone       String?  @db.VarChar(30)
   bookingUrl  String?  @map("booking_url") @db.VarChar(500)
   githubUrl   String?  @map("github_url") @db.VarChar(500)
   websiteUrl  String?  @map("website_url") @db.VarChar(500)
