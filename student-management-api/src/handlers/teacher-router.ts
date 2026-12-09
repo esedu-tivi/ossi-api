@@ -425,4 +425,41 @@ router.patch("/:id/updateTeachingQualificationUnits", parseId, async (req: Omit<
     }
 })
 
+// The themes the teacher follows: their changes and the returns of their projects.
+router.get("/:id/followedParts", parseId, async (req: RequestWithId, res, next) => {
+    try {
+        const teacher = await prisma.teacher.findUnique({
+            where: { userId: req.id },
+            select: { followedParts: { select: { id: true, name: true, qualificationUnitId: true } } },
+        })
+        res.json({ status: 200, success: true, parts: teacher?.followedParts ?? [] })
+    }
+    catch (error) {
+        next(error)
+    }
+})
+
+router.patch("/:id/updateFollowedParts", parseId, async (req: Omit<RequestWithId, 'body'> & { body: { assignPartIds: string[], unassignPartIds: string[] } }, res: Response, next: NextFunction) => {
+    try {
+        const { assignPartIds, unassignPartIds } = req.body
+        checkIds(assignPartIds, NeededType.NUMBER)
+        checkIds(unassignPartIds, NeededType.NUMBER)
+
+        await prisma.teacher.update({
+            where: { userId: req.id },
+            data: {
+                followedParts: {
+                    connect: assignPartIds.map(id => ({ id: Number(id) })),
+                    disconnect: unassignPartIds.map(id => ({ id: Number(id) })),
+                }
+            }
+        })
+
+        res.json({ status: 200, success: true, message: "Successfully assigned and unassigned themes" })
+    }
+    catch (error) {
+        next(error)
+    }
+})
+
 export const TeacherRouter = router;
