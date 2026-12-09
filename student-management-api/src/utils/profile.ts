@@ -5,11 +5,12 @@
 import { HttpError } from "../classes/HttpError.js";
 import type { Requester } from "./requester.js";
 
-export const PROFILE_LIMITS = { url: 500, contactInfo: 1000, about: 20_000 } as const;
+export const PROFILE_LIMITS = { url: 500, contactInfo: 1000, phone: 30, about: 20_000 } as const;
 
 export interface ProfileFields {
     about?: string | null;
     contactInfo?: string | null;
+    phone?: string | null;
     bookingUrl?: string | null;
     githubUrl?: string | null;
     websiteUrl?: string | null;
@@ -36,6 +37,21 @@ export function profileUrl(value: unknown, label: string): string | null {
     if (!url.hostname.includes(".")) throw new HttpError(400, `${label}: virheellinen osoite.`);
     if (url.href.length > PROFILE_LIMITS.url) throw new HttpError(400, `${label}: osoite on liian pitkä.`);
     return url.href;
+}
+
+/**
+ * A phone number as written, its spaces tidied: digits, spaces, "+", "-" and parentheses, with
+ * 5–15 digits, e.g. "040 123 4567" or "+358 40 123 4567".
+ */
+export function phoneNumber(value: unknown): string | null {
+    const raw = text(value, "Puhelinnumero");
+    if (!raw) return null;
+    const phone = raw.replace(/\s+/g, " ");
+    const digits = phone.replace(/\D/g, "").length;
+    if (!/^\+?[\d\s()-]+$/.test(phone) || digits < 5 || digits > 15 || phone.length > PROFILE_LIMITS.phone) {
+        throw new HttpError(400, "Puhelinnumero: anna numero, esimerkiksi 040 123 4567 tai +358 40 123 4567.");
+    }
+    return phone;
 }
 
 /** A GitHub address, or a GitHub user name made one. */
@@ -67,6 +83,7 @@ export function parseProfile(body: unknown): ProfileFields {
         if (contactInfo && contactInfo.length > PROFILE_LIMITS.contactInfo) throw new HttpError(400, "Yhteystiedot ovat liian pitkät.");
         fields.contactInfo = contactInfo;
     }
+    if ("phone" in input) fields.phone = phoneNumber(input.phone);
     if ("bookingUrl" in input) fields.bookingUrl = profileUrl(input.bookingUrl, "Ajanvarauslinkki");
     if ("websiteUrl" in input) fields.websiteUrl = profileUrl(input.websiteUrl, "Kotisivu");
     if ("githubUrl" in input) fields.githubUrl = githubUrl(input.githubUrl);
