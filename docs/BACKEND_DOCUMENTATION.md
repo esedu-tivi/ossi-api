@@ -144,6 +144,20 @@ approved. An approved workday cannot be changed or removed by the student or the
 changing a rejected one makes it unreviewed again. Reviews are logged as
 `INTERNSHIP_WORKDAY_REVIEW`, and `supervisorInternships` gives `unreviewedCount`.
 
+#### Osaamiset of the internship
+
+`supervisorInternshipCompetences(id)` gives the job supervisor the osaamiset of the
+internship's qualification unit in ePerusteet order, with the peruste (the student's, if the
+unit is in it) for a link to ePerusteet. For each osaaminen: whether the student has gained
+it (`acknowledgement`: only how, when and whether in this internship, not the grounds) and
+this internship's observation. With `setCompetenceObservation` the supervisor marks an
+osaaminen shown at work (`demonstrated`) and/or comments on it (HTML); with neither the
+observation is removed (`internship_competence_observations`, one per internship and
+osaaminen). An observation is not an acknowledgement: teachers see the observations in
+`studentCompetences(...).observations` (the student too) and acknowledge the osaaminen
+themselves (method `WORKPLACE`). Observations are logged as
+`INTERNSHIP_COMPETENCE_OBSERVATION`, without the comment.
+
 `worktimeReminders(studentId)` reminds of workdays not written as it does of open
 projects without worktime, with the same setting (`worktimeReminderDays`, set by the
 teacher; 0 or null = no reminders). `internships` lists the internships going on today

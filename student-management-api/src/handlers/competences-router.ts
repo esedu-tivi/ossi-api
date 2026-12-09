@@ -2,7 +2,8 @@
 // Acknowledging is for teachers, admins and counselors (see utils/teacher-roles.ts); a
 // student reads their own.
 //
-//   GET    /competences/students/:id?unitId=            acknowledged osaamiset and units
+//   GET    /competences/students/:id?unitId=            acknowledged osaamiset and units, and the job
+//                                                       supervisors' observations of the internships
 //   POST   /competences/students/:id                    { competenceIds, method, description?, internshipId?, projectId? }
 //   DELETE /competences/students/:id/:competenceId      remove an acknowledgement
 //   POST   /competences/students/:id/units/:unitId      { method, description?, internshipId? } the whole unit
@@ -15,6 +16,7 @@ import { parseId } from "../utils/middleware.js";
 import { assertCanActForStudent, getRequester } from "../utils/requester.js";
 import type { RequestWithId } from "../types.js";
 import { logActivity } from "prisma-orm/activity";
+import { authorSelect, toObservation } from "../utils/internship-competences.js";
 
 const router = express.Router();
 
@@ -79,7 +81,7 @@ router.get("/students/:id", parseId, async (req: RequestWithId, res, next) => {
         const unitId = req.query.unitId ? Number(req.query.unitId) : undefined;
         const onlyIds = unitId !== undefined ? await unitCompetenceIds(unitId) : undefined;
 
-        const [competences, completions] = await Promise.all([
+        const [competences, completions, observations] = await Promise.all([
             prisma.studentCompetence.findMany({
                 where: { studentId: req.id, ...(onlyIds ? { competenceRequirementId: { in: onlyIds } } : {}) },
                 include: {
@@ -93,6 +95,11 @@ router.get("/students/:id", parseId, async (req: RequestWithId, res, next) => {
             prisma.studentQualificationUnitCompletion.findMany({
                 where: { studentId: req.id, ...(unitId !== undefined ? { qualificationUnitId: unitId } : {}) },
                 include: { qualificationUnit: { select: { name: true } }, acknowledgedBy: teacherSelect },
+            }),
+            prisma.internshipCompetenceObservation.findMany({
+                where: { internship: { studentUserId: req.id }, ...(onlyIds ? { competenceRequirementId: { in: onlyIds } } : {}) },
+                include: { author: authorSelect, internship: { select: { workplace: { select: { name: true } } } } },
+                orderBy: { updatedAt: "desc" },
             }),
         ]);
 
@@ -119,6 +126,7 @@ router.get("/students/:id", parseId, async (req: RequestWithId, res, next) => {
                 acknowledgedBy: toTeacher(u.acknowledgedBy),
                 acknowledgedAt: u.acknowledgedAt,
             })),
+            observations: observations.map(({ internship, ...o }) => ({ ...toObservation(o), workplaceName: internship.workplace?.name ?? null })),
         });
     } catch (error) {
         next(error);

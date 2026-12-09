@@ -720,6 +720,17 @@ class StudentManagementAPI extends RESTDataSource {
         )
     }
 
+    async getSupervisorInternshipCompetences(id: string) {
+        return this.get(this.baseURL + `/supervisor-access/internships/${encodeURIComponent(id)}/competences`)
+    }
+
+    async setCompetenceObservation(internshipId: string, competenceId: string, demonstrated: boolean, comment: string | null) {
+        return this.put(
+            this.baseURL + `/supervisor-access/internships/${encodeURIComponent(internshipId)}/competences/${encodeURIComponent(competenceId)}`,
+            { body: { demonstrated, comment } }
+        )
+    }
+
     async approveWorkdays(internshipId: string, entryIds: string[]) {
         return this.post(
             this.baseURL + `/supervisor-access/internships/${encodeURIComponent(internshipId)}/approve-all`,

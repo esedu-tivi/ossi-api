@@ -22,6 +22,7 @@ OSSI tallentaa toimintalokiin, kuka teki mitä ja milloin (#93). Lokin avulla n�
 | `PROJECT_VIEW`, `THEME_VIEW` | front (`logView`) | ei lisätietoja; sama näkymä kirjataan enintään kerran minuutissa |
 | `INTERNSHIP_VIEW` | SMA | `internshipId`; työpaikkaohjaaja avasi opiskelijan harjoittelujakson, enintään kerran minuutissa |
 | `INTERNSHIP_WORKDAY_REVIEW` | SMA | `internshipId`, `entryIds`, `status` (`APPROVED`, `REJECTED` tai `null` = päätös peruttu) ja kaikkien hyväksynnässä `approved`; työpaikkaohjaaja hyväksyi tai hylkäsi työpäiviä |
+| `INTERNSHIP_COMPETENCE_OBSERVATION` | SMA | `internshipId`, `competenceRequirementId`, `demonstrated` ja `commented` (ei kommenttia itseään); työpaikkaohjaaja merkitsi tai kommentoi osaamista |
 
 Merkinnässä on aina toiminto ja aika. Lisäksi siinä voi olla:
 
