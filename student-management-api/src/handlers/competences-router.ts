@@ -8,6 +8,8 @@
 //   DELETE /competences/students/:id/:competenceId      remove an acknowledgement
 //   POST   /competences/students/:id/units/:unitId      { method, description?, internshipId? } the whole unit
 //   DELETE /competences/students/:id/units/:unitId      undo the whole unit (and its osaamiset)
+//   GET    /competences/students/:id/completed-units     { unitIds }: the student's units with all their
+//                                                       osaamiset acknowledged, or acknowledged whole
 
 import express, { type Request } from "express";
 import prisma, { type CompetenceMethod } from "prisma-orm";
@@ -17,6 +19,7 @@ import { assertCanActForStudent, getRequester } from "../utils/requester.js";
 import type { RequestWithId } from "../types.js";
 import { logActivity } from "prisma-orm/activity";
 import { authorSelect, toObservation } from "../utils/internship-competences.js";
+import { competenceCompletedUnitIds } from "../utils/completed-projects.js";
 
 const router = express.Router();
 
@@ -73,6 +76,15 @@ async function unitCompetenceIds(unitId: number) {
     });
     return [...new Set(groups.flatMap(group => group.requirements.map(r => r.requirementId)))];
 }
+
+router.get("/students/:id/completed-units", parseId, async (req: RequestWithId, res, next) => {
+    try {
+        assertCanActForStudent(getRequester(req), req.id);
+        res.json({ status: 200, success: true, unitIds: await competenceCompletedUnitIds(req.id) });
+    } catch (error) {
+        next(error);
+    }
+});
 
 router.get("/students/:id", parseId, async (req: RequestWithId, res, next) => {
     try {
