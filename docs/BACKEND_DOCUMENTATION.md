@@ -214,6 +214,26 @@ by all students and teachers, a student's by the teachers and the student
 non-archived staff; for a student the teachers who follow the student's group come first
 (`ownGroup`).
 
+#### Images
+
+Images in the rich text of themes and projects are stored in Postgres (`images`: the bytes,
+type and size, who uploaded), so the database backup holds them too. The text keeps only
+the image's address, `<img src="/images/<id>">`.
+
+- `POST /images` on the gateway: the image's bytes as the body (`Content-Type: image/*`) and
+  a teacher's token as `Authorization`. The gateway checks the token and passes the image on;
+  the student management API (`handlers/image-router.ts`) allows the roles that may change
+  things (ADMIN, TEACHER; not COUNSELOR or PENDING, nor students) and reads the type from the
+  file's first bytes: only PNG, JPEG, WebP and GIF, at most 5 MB (`utils/images.ts`). Answers
+  `{ success, id, url }`.
+- `GET /images/:id` serves the image without a login, as an `<img>` cannot send one; the id
+  is a random UUID, so an address cannot be guessed. An image never changes, so it is cached
+  for a year (`immutable`).
+
+The user interface makes large images smaller before uploading. Nginx passes `/images/` and
+`/api/images/` to the gateway (`deploy/nginx/ossi2.esedu.fi.conf`, 6 MB body); apply it with
+`APPLY_NGINX_CONF=1`. Images no longer in any text are not removed yet.
+
 ### 4) Notification API
 
 Base URL (host): `http://localhost:3001/notifications`

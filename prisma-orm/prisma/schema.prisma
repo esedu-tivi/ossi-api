@@ -388,6 +388,7 @@ model User {
   reviewedWorkdays       WorktimeEntries[]                 @relation("WorkdayReviewer")
   competenceObservations InternshipCompetenceObservation[] @relation("CompetenceObservationAuthor")
   profile                UserProfile?
+  images                 Image[]
 
   @@map("users")
 }
@@ -795,4 +796,20 @@ model ActivityLog {
   @@index([projectId, createdAt])
   @@index([partId, createdAt])
   @@map("activity_log")
+}
+
+/// An image in the rich text of a theme or project (#images): uploaded by a teacher, shown by
+/// its id at /images/<id>. The id is random, so the address cannot be guessed; the image is
+/// served without a login, as an <img> cannot send one.
+model Image {
+  id           String   @id @default(uuid()) @db.Uuid
+  /// image/png, image/jpeg, image/webp or image/gif.
+  mimeType     String   @map("mime_type") @db.VarChar(50)
+  data         Bytes
+  size         Int
+  uploadedById Int?     @map("uploaded_by_id")
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("images")
 }
