@@ -120,6 +120,16 @@ test('a group\'s students get the same advisor at once, and the advisor sees the
   assert.strictEqual((await api.put(`/advising/groups/${groupId}/advisor`).set(as(counselor)).send({ advisorId: advisor })).body.changed, 0);
 });
 
+test('the list of students tells each student\'s advisor, or that there is none', async () => {
+  await assign(student, new Date(), 0);
+  const list = await api.get('/students').set(as(other)).expect(200);
+  const byId = new Map(list.body.students.map((s: { id: number }) => [s.id, s]));
+  const first = byId.get(student) as { advisor: { id: number; firstName: string } | null };
+  assert.strictEqual(first.advisor?.id, advisor);
+  assert.strictEqual(typeof first.advisor?.firstName, 'string');
+  assert.strictEqual((byId.get(student2) as { advisor: unknown }).advisor, null);
+});
+
 test('a login is the user\'s latest login', async () => {
   await logActivity({ action: 'LOGIN', userId: student, subjectUserId: student });
   const user = await prisma.user.findUniqueOrThrow({ where: { id: student } });

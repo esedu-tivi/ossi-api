@@ -774,6 +774,8 @@ const newLocal = `#graphql
         assignedQualificationUnits: [QualificationUnit!]
         assignedProjects: [AssignedProjects!]
         assignedProjectSingle(projectId:ID!): AssignedProjectSingleResponse!
+        "The vastuuohjaaja; given only in the list of students (students), elsewhere null."
+        advisor: PersonName
     }
 
     type StudentForInternship {

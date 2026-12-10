@@ -221,6 +221,8 @@ staff member (ADMIN, TEACHER, COUNSELOR), one by one or for a whole group
 (`/advising/...`, `handlers/advising-router.ts`; gateway `studentAdvising`, `myAdvisees`,
 `setStudentAdvisor`, `setGroupAdvisor`, `setInactivityAlertDays`, `addHoksDiscussion`,
 `removeHoksDiscussion`). Staff record the days of HOKS discussions (`hoks_discussions`).
+Every student should have one: the list of students (`GET /students`, gateway `students`)
+gives each student's `advisor` (null without one), and the teachers' list marks those without.
 
 `users.last_login_at` is every user's latest login: `logActivity` sets it for LOGIN and
 FIRST_LOGIN (all ways of logging in); the migration filled it from the activity log.
