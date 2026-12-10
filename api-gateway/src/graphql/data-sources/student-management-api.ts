@@ -807,6 +807,17 @@ class StudentManagementAPI extends RESTDataSource {
         return this.get(this.baseURL + `/advising/advisees`)
     }
 
+    async markStudentProjectsDone(studentId: string, body: { projectIds: string[]; note?: string | null; acknowledgeCompetences?: boolean | null }) {
+        return this.post(this.baseURL + `/students/${encodeURIComponent(studentId)}/completed-projects`, {
+            body: { projectIds: body.projectIds, ...(body.note != null ? { note: body.note } : {}), ...(body.acknowledgeCompetences != null ? { acknowledgeCompetences: body.acknowledgeCompetences } : {}) },
+        })
+    }
+
+    async getCompetenceCompletedUnitIds(studentId: string | number) {
+        const response = await this.get(this.baseURL + `/competences/students/${encodeURIComponent(String(studentId))}/completed-units`)
+        return response?.success ? response.unitIds : null
+    }
+
     async setStudentAdvisor(studentId: string, advisorId: string | null) {
         return this.put(this.baseURL + `/advising/students/${encodeURIComponent(studentId)}/advisor`, { body: { advisorId } })
     }
