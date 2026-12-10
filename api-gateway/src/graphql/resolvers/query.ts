@@ -280,9 +280,17 @@ const profile = async (_, args: { userId: string }, context) =>
 const teacherProfiles = async (_, __, context) =>
     context.dataSources.studentManagementAPI.getTeacherProfiles();
 
+const studentAdvising = async (_, args: { studentId: string }, context) =>
+    context.dataSources.studentManagementAPI.getStudentAdvising(args.studentId);
+
+const myAdvisees = async (_, __, context) =>
+    context.dataSources.studentManagementAPI.getMyAdvisees();
+
 export const Query = {
     profile,
     teacherProfiles,
+    studentAdvising,
+    myAdvisees,
     me,
     amISetUp,
     students,

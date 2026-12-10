@@ -1244,7 +1244,20 @@ const newLocal = `#graphql
         time: DateTime!
     }
 
-    union Notification = ProjectReturnNotification | ProjectUpdateNotification | ProjectStatusChangeNotification | NewUserNotification | DiaryCommentNotification | CurriculumUpdateNotification
+    "A vastuuohjaaja's alert of a student: an absence (INACTIVE) or a HOKS discussion due (HOKS_DUE)."
+    type AdvisorAlertNotification {
+        id: ID!
+        studentId: ID!
+        studentName: String!
+        groupName: String
+        alertKind: String!
+        days: Int!
+        message: String!
+        hasBeenRead: Boolean!
+        time: DateTime!
+    }
+
+    union Notification = ProjectReturnNotification | ProjectUpdateNotification | ProjectStatusChangeNotification | NewUserNotification | DiaryCommentNotification | CurriculumUpdateNotification | AdvisorAlertNotification
 
     #--- End of Unions
 
@@ -1902,6 +1915,75 @@ const newLocal = `#graphql
         profiles: [UserProfile!]
     }
 
+    "A person by name, e.g. a student's vastuuohjaaja."
+    type PersonName {
+        id: ID!
+        firstName: String!
+        lastName: String!
+    }
+
+    "A HOKS discussion held with a student."
+    type HoksDiscussion {
+        id: ID!
+        "The day, YYYY-MM-DD."
+        date: String!
+        recordedBy: PersonName
+        createdAt: DateTime!
+    }
+
+    "A student's vastuuohjaaja, latest login, absence limit and HOKS discussions."
+    type StudentAdvising {
+        studentId: ID!
+        advisor: PersonName
+        advisorAssignedAt: DateTime
+        "After how many days without a login the advisor is told; 0 = not told."
+        inactivityAlertDays: Int!
+        lastLoginAt: DateTime
+        "Newest first."
+        hoksDiscussions: [HoksDiscussion!]!
+        "When the next HOKS discussion is due: 180 days after the latest (or after the advisor was set)."
+        hoksDueAt: DateTime
+    }
+
+    type StudentAdvisingResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        advising: StudentAdvising
+    }
+
+    "A student whose vastuuohjaaja the teacher is."
+    type Advisee {
+        studentId: ID!
+        firstName: String!
+        lastName: String!
+        groupName: String
+        lastLoginAt: DateTime
+        inactivityAlertDays: Int!
+        "Not logged in for the absence limit."
+        inactive: Boolean!
+        "YYYY-MM-DD"
+        lastHoksDiscussion: String
+        hoksDueAt: DateTime
+        hoksOverdue: Boolean!
+    }
+
+    type AdviseesResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        advisees: [Advisee!]
+    }
+
+    type GroupAdvisorResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        "How many of the group's students got the advisor (the others had them already)."
+        changed: Int
+        students: Int
+    }
+
     # --- End of Responses
 
 
@@ -2001,6 +2083,10 @@ const newLocal = `#graphql
         profile(userId: ID!): UserProfileResponse! @authenticated
         "The teachers' profiles; for a student their group's teachers first."
         teacherProfiles: UserProfilesResponse! @authenticated
+        "A student's vastuuohjaaja and HOKS discussions, for staff."
+        studentAdvising(studentId: ID!): StudentAdvisingResponse! @authenticatedAsTeacher
+        "The students whose vastuuohjaaja the teacher is."
+        myAdvisees: AdviseesResponse! @authenticatedAsTeacher
         "The logged-in job supervisor's session; fails when it has ended or been revoked."
         jobSupervisorSession: JobSupervisorSessionResponse! @authenticatedAsJobSupervisor
         me: MeResponse! @authenticated
@@ -2097,6 +2183,15 @@ const newLocal = `#graphql
     type Mutation {
         "The user's own profile: the fields given are saved."
         updateProfile(profile: UserProfileInput!): UserProfileResponse! @authenticated
+        "Sets a student's vastuuohjaaja (an approved staff member); null removes."
+        setStudentAdvisor(studentId: ID!, advisorId: ID): StudentAdvisingResponse! @authenticatedAsTeacher
+        "Sets the vastuuohjaaja of every student of a group."
+        setGroupAdvisor(groupId: ID!, advisorId: ID): GroupAdvisorResponse! @authenticatedAsTeacher
+        "After how many days without a login the advisor is told; 0 = not told."
+        setInactivityAlertDays(studentId: ID!, days: Int!): StudentAdvisingResponse! @authenticatedAsTeacher
+        "Records a HOKS discussion held on the day (YYYY-MM-DD)."
+        addHoksDiscussion(studentId: ID!, date: String!): StudentAdvisingResponse! @authenticatedAsTeacher
+        removeHoksDiscussion(studentId: ID!, discussionId: ID!): StudentAdvisingResponse! @authenticatedAsTeacher
 
         login(idToken: String!): LoginResponse!
 
