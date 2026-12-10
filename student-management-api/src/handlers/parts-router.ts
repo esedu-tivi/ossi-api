@@ -74,6 +74,14 @@ router.get("/:id/projects", parseId, async (req: RequestWithId, res, next) => {
         competenceRequirements: toCompetenceRequirements(project.competenceRequirements),
         parts: project.parts.map(part => part.qualificationUnitParts)
     }));
+    // In the theme's order (part_order_index), as the teacher has set it; a project without a
+    // place last, by id. The query above orders only each project's relation to the theme.
+    const place = new Map(projects.map(project => [project.id, project.parts[0]?.partOrderIndex ?? null]));
+    mappedProjects.sort((a, b) => {
+        const pa = place.get(a.id), pb = place.get(b.id);
+        if (pa !== pb) return pa === null ? 1 : pb === null ? -1 : pa - pb;
+        return a.id - b.id;
+    });
 
     res.json(mappedProjects)
 });

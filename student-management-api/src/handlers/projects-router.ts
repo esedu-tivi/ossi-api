@@ -14,6 +14,12 @@ import { projectCompetenceRequirementsInclude, toCompetenceRequirements } from "
 import { logActivity } from "prisma-orm/activity";
 import { notifyCurriculumChange, projectEditMessage, type ProjectEdit } from "../utils/curriculum-notifications.js";
 
+/** The place after the last project of a theme (part_order_index). */
+async function nextPartOrderIndex(db: Pick<typeof prisma, "qualificationProjectsPartsRelation">, partId: number) {
+    const last = await db.qualificationProjectsPartsRelation.aggregate({ where: { qualificationUnitPartId: partId }, _max: { partOrderIndex: true } });
+    return (last._max.partOrderIndex ?? -1) + 1;
+}
+
 const router = express();
 
 interface ProjectBody {
@@ -229,15 +235,12 @@ router.post("/", async (req, res, next) => {
                 }
             })
 
-            const partsRelations = project.includedInParts.map(async (id) => {
-                const lastPartOrderIndex = await transaction.qualificationProjectsPartsRelation.count({ where: { qualificationUnitPartId: Number(id) } })
-                return (
-                    {
-                        qualificationUnitPartId: Number(id),
-                        qualificationProjectId: createdProject.id,
-                        partOrderIndex: lastPartOrderIndex
-                    })
-            })
+            // A new project goes last in each of its themes.
+            const partsRelations = project.includedInParts.map(async (id) => ({
+                qualificationUnitPartId: Number(id),
+                qualificationProjectId: createdProject.id,
+                partOrderIndex: await nextPartOrderIndex(transaction, Number(id)),
+            }))
 
             await transaction.qualificationProjectsPartsRelation.createMany({
                 data: await Promise.all(partsRelations)
@@ -366,10 +369,11 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
                     ...(projectType(updatedProjectFields.type) ? { type: projectType(updatedProjectFields.type) } : {}),
                     ...groupSize(updatedProjectFields),
                     parts: {
-                        create: projectAddedToParts.map((id, index) => ({
+                        // Added to a theme, the project goes last in it.
+                        create: await Promise.all(projectAddedToParts.map(async id => ({
                             qualificationUnitPartId: Number(id),
-                            partOrderIndex: index + 1
-                        })),
+                            partOrderIndex: await nextPartOrderIndex(transaction, Number(id)),
+                        }))),
                         deleteMany: {
                             qualificationUnitPartId: {
                                 in: projectRemovedFromParts
