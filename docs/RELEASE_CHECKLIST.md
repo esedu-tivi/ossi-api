@@ -32,6 +32,7 @@ Tämä checklist on OSSI backendin tuotantojulkaisulle (`ossi2.esedu.fi`) mallil
   - `./deploy/deploy-on-server.sh`
 - [ ] Tarvittaessa päivitä vain `ossi2`-nginx-vhost (ei pakollinen jokaisessa deployssa):
   - `export APPLY_NGINX_CONF=1 && ./deploy/deploy-on-server.sh`
+  - Vhost on `/etc/nginx/sites-available/ossi2.esedu.fi` (linkki `sites-enabled`-hakemistossa). Jos deploy-käyttäjällä ei ole sudo-oikeutta ilman salasanaa (`ossi2`), skripti ei kysy salasanaa vaan tulostaa komennot, jotka ylläpitäjä ajaa omalla tunnuksellaan.
 
 ## 3. Deployn jälkeiset tarkistukset
 
