@@ -32,6 +32,10 @@ export const ACTIVITY_ACTIONS = [
     "COMPETENCE_ACKNOWLEDGE_CANCEL",
     "HOKS_UNIT_ADD",
     "HOKS_UNIT_REMOVE",
+    "ADVISOR_SET",
+    "ADVISOR_INACTIVITY_DAYS",
+    "HOKS_DISCUSSION_ADD",
+    "HOKS_DISCUSSION_REMOVE",
     // Staff
     "STAFF_APPROVE",
     "STAFF_ROLE_CHANGE",
@@ -79,6 +83,9 @@ export async function logActivity(entries: ActivityEntry | ActivityEntry[]): Pro
                 details: (e.details ?? undefined) as never,
             })),
         });
+        // A login is also the user's latest login, for telling a student's advisor of an absence.
+        const loggedIn = list.filter(e => (e.action === "LOGIN" || e.action === "FIRST_LOGIN") && e.userId).map(e => e.userId as number);
+        if (loggedIn.length) await prisma.user.updateMany({ where: { id: { in: loggedIn } }, data: { lastLoginAt: new Date() } });
     } catch (error) {
         console.error("[activity-log] An entry could not be written:", list.map(e => e.action).join(", "), error);
     }

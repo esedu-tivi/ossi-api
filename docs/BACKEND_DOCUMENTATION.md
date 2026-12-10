@@ -214,6 +214,50 @@ by all students and teachers, a student's by the teachers and the student
 non-archived staff; for a student the teachers who follow the student's group come first
 (`ownGroup`).
 
+#### Vastuuohjaaja and HOKS discussions
+
+Every student can have one vastuuohjaaja (`students.advisor_id`, a teacher), set by any approved
+staff member (ADMIN, TEACHER, COUNSELOR), one by one or for a whole group
+(`/advising/...`, `handlers/advising-router.ts`; gateway `studentAdvising`, `myAdvisees`,
+`setStudentAdvisor`, `setGroupAdvisor`, `setInactivityAlertDays`, `addHoksDiscussion`,
+`removeHoksDiscussion`). Staff record the days of HOKS discussions (`hoks_discussions`).
+Every student should have one: the list of students (`GET /students`, gateway `students`)
+gives each student's `advisor` (null without one), and the teachers' list marks those without.
+
+`users.last_login_at` is every user's latest login: `logActivity` sets it for LOGIN and
+FIRST_LOGIN (all ways of logging in); the migration filled it from the activity log.
+
+Every hour (`utils/advisor.ts`) the advisor is told (`advisor_alerts`):
+- INACTIVE: the student has not logged in for `inactivity_alert_days` (default 14, set per
+  student, 0 = off), counted from the latest login, or from setting the advisor when none is
+  known. Once per absence; a login starts a new one.
+- HOKS_DUE: no HOKS discussion in 180 days (from the latest, or from setting the advisor),
+  repeated every 30 days until one is recorded.
+
+Each alert is an OSSI notification (`AdvisorAlertNotification`) at once, and once a day at
+`ADVISOR_DIGEST_HOUR` (Finnish time, default 8) each advisor gets one email of the alerts
+since the previous one (with `PUBLIC_URL` links). Without SMTP no email is sent.
+
+#### Images
+
+Images in the rich text of themes and projects are stored in Postgres (`images`: the bytes,
+type and size, who uploaded), so the database backup holds them too. The text keeps only
+the image's address, `<img src="/images/<id>">`.
+
+- `POST /images` on the gateway: the image's bytes as the body (`Content-Type: image/*`) and
+  a teacher's token as `Authorization`. The gateway checks the token and passes the image on;
+  the student management API (`handlers/image-router.ts`) allows the roles that may change
+  things (ADMIN, TEACHER; not COUNSELOR or PENDING, nor students) and reads the type from the
+  file's first bytes: only PNG, JPEG, WebP and GIF, at most 5 MB (`utils/images.ts`). Answers
+  `{ success, id, url }`.
+- `GET /images/:id` serves the image without a login, as an `<img>` cannot send one; the id
+  is a random UUID, so an address cannot be guessed. An image never changes, so it is cached
+  for a year (`immutable`).
+
+The user interface makes large images smaller before uploading. Nginx passes `/images/` and
+`/api/images/` to the gateway (`deploy/nginx/ossi2.esedu.fi.conf`, 6 MB body); apply it with
+`APPLY_NGINX_CONF=1`. Images no longer in any text are not removed yet.
+
 ### 4) Notification API
 
 Base URL (host): `http://localhost:3001/notifications`

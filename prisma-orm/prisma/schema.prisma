@@ -317,6 +317,15 @@ model Student {
   worktimeEntries                       WorktimeEntries[]
   /// After how many weekdays without worktime on an open project or a running internship the student is reminded; null or 0 = no reminder.
   worktimeReminderDays                  Int?                                   @default(2) @map("worktime_reminder_days")
+  /// The student's vastuuohjaaja (a teacher): told when the student has not logged in for
+  /// inactivityAlertDays, and reminded when there has been no HOKS discussion in 180 days.
+  advisorId                             Int?                                   @map("advisor_id")
+  advisor                               Teacher?                               @relation("StudentAdvisor", fields: [advisorId], references: [userId], onDelete: SetNull)
+  advisorAssignedAt                     DateTime?                              @map("advisor_assigned_at") @db.Timestamptz(6)
+  /// After how many days without a login the advisor is told; null or 0 = not told.
+  inactivityAlertDays                   Int?                                   @default(14) @map("inactivity_alert_days")
+  hoksDiscussions                       HoksDiscussion[]
+  advisorAlerts                         AdvisorAlert[]
 
   competences     StudentCompetence[]
   unitCompletions StudentQualificationUnitCompletion[]
@@ -363,31 +372,38 @@ model Teacher {
 
   acknowledgedCompetences     StudentCompetence[]                  @relation("AcknowledgedCompetences")
   acknowledgedUnitCompletions StudentQualificationUnitCompletion[] @relation("AcknowledgedUnitCompletions")
+  /// The students whose vastuuohjaaja the teacher is, and what they have been told of them.
+  advisees                    Student[]                            @relation("StudentAdvisor")
+  advisorAlerts               AdvisorAlert[]
 
   @@map("teachers")
 }
 
 model User {
-  id                     Int                               @id @default(autoincrement())
-  firstName              String                            @map("first_name") @db.VarChar(128)
-  lastName               String                            @map("last_name") @db.VarChar(128)
-  email                  String                            @unique @db.VarChar(128)
-  phoneNumber            String                            @map("phone_number") @db.VarChar(128)
-  scope                  enumUsersScope
-  archived               Boolean?                          @default(false)
-  oid                    String                            @unique @db.Uuid
-  isSetUp                Boolean                           @default(false) @map("is_set_up")
-  jobSupervisors         JobSupervisor?
-  students               Student?
-  teachers               Teacher?
-  announcement           NewUserAnnouncement?
-  activities             ActivityLog[]                     @relation("ActivityActor")
-  activityAbout          ActivityLog[]                     @relation("ActivitySubject")
-  jobSupervisorSessions  JobSupervisorSession[]
-  diaryComments          InternshipDiaryComment[]          @relation("DiaryCommentAuthor")
-  reviewedWorkdays       WorktimeEntries[]                 @relation("WorkdayReviewer")
-  competenceObservations InternshipCompetenceObservation[] @relation("CompetenceObservationAuthor")
-  profile                UserProfile?
+  id                      Int                               @id @default(autoincrement())
+  firstName               String                            @map("first_name") @db.VarChar(128)
+  lastName                String                            @map("last_name") @db.VarChar(128)
+  email                   String                            @unique @db.VarChar(128)
+  phoneNumber             String                            @map("phone_number") @db.VarChar(128)
+  scope                   enumUsersScope
+  archived                Boolean?                          @default(false)
+  oid                     String                            @unique @db.Uuid
+  isSetUp                 Boolean                           @default(false) @map("is_set_up")
+  jobSupervisors          JobSupervisor?
+  students                Student?
+  teachers                Teacher?
+  announcement            NewUserAnnouncement?
+  activities              ActivityLog[]                     @relation("ActivityActor")
+  activityAbout           ActivityLog[]                     @relation("ActivitySubject")
+  jobSupervisorSessions   JobSupervisorSession[]
+  diaryComments           InternshipDiaryComment[]          @relation("DiaryCommentAuthor")
+  reviewedWorkdays        WorktimeEntries[]                 @relation("WorkdayReviewer")
+  competenceObservations  InternshipCompetenceObservation[] @relation("CompetenceObservationAuthor")
+  profile                 UserProfile?
+  images                  Image[]
+  /// The latest login (any way of logging in), for telling a student's advisor of an absence.
+  lastLoginAt             DateTime?                         @map("last_login_at") @db.Timestamptz(6)
+  hoksDiscussionsRecorded HoksDiscussion[]                  @relation("HoksDiscussionRecorder")
 
   @@map("users")
 }
@@ -795,4 +811,63 @@ model ActivityLog {
   @@index([projectId, createdAt])
   @@index([partId, createdAt])
   @@map("activity_log")
+}
+
+/// An image in the rich text of a theme or project (#images): uploaded by a teacher, shown by
+/// its id at /images/<id>. The id is random, so the address cannot be guessed; the image is
+/// served without a login, as an <img> cannot send one.
+model Image {
+  id           String   @id @default(uuid()) @db.Uuid
+  /// image/png, image/jpeg, image/webp or image/gif.
+  mimeType     String   @map("mime_type") @db.VarChar(50)
+  data         Bytes
+  size         Int
+  uploadedById Int?     @map("uploaded_by_id")
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("images")
+}
+
+/// A HOKS discussion held with a student, recorded by their vastuuohjaaja or another teacher.
+/// The latest one decides when the advisor is reminded of the next (180 days).
+model HoksDiscussion {
+  id           Int      @id @default(autoincrement())
+  studentId    Int      @map("student_id")
+  student      Student  @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  /// The day of the discussion.
+  date         DateTime @db.Date
+  recordedById Int?     @map("recorded_by_id")
+  recordedBy   User?    @relation("HoksDiscussionRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([studentId, date])
+  @@map("hoks_discussions")
+}
+
+enum AdvisorAlertKind {
+  /// The student has not logged in for their inactivityAlertDays.
+  INACTIVE
+  /// No HOKS discussion in 180 days.
+  HOKS_DUE
+}
+
+/// What a vastuuohjaaja has been told of a student: an OSSI notification at once and the
+/// day's summary email. Also keeps one absence from being told twice.
+model AdvisorAlert {
+  id         Int              @id @default(autoincrement())
+  advisorId  Int              @map("advisor_id")
+  advisor    Teacher          @relation(fields: [advisorId], references: [userId], onDelete: Cascade)
+  studentId  Int              @map("student_id")
+  student    Student          @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  kind       AdvisorAlertKind
+  /// The days without a login, or since the last HOKS discussion.
+  days       Int
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  notifiedAt DateTime?        @map("notified_at") @db.Timestamptz(6)
+  emailedAt  DateTime?        @map("emailed_at") @db.Timestamptz(6)
+
+  @@index([advisorId, emailedAt])
+  @@index([studentId, kind, createdAt])
+  @@map("advisor_alerts")
 }

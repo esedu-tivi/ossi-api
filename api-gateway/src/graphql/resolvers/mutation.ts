@@ -306,8 +306,28 @@ const updateFollowedPartAssigns = async (_, args, context) => {
 const updateProfile = async (_, args: { profile: Record<string, unknown> }, context) =>
     context.dataSources.studentManagementAPI.updateProfile(Number(context.user?.id), args.profile);
 
+const setStudentAdvisor = async (_, args: { studentId: string; advisorId?: string | null }, context) =>
+    context.dataSources.studentManagementAPI.setStudentAdvisor(args.studentId, args.advisorId ?? null);
+
+const setGroupAdvisor = async (_, args: { groupId: string; advisorId?: string | null }, context) =>
+    context.dataSources.studentManagementAPI.setGroupAdvisor(args.groupId, args.advisorId ?? null);
+
+const setInactivityAlertDays = async (_, args: { studentId: string; days: number }, context) =>
+    context.dataSources.studentManagementAPI.setInactivityAlertDays(args.studentId, args.days);
+
+const addHoksDiscussion = async (_, args: { studentId: string; date: string }, context) =>
+    context.dataSources.studentManagementAPI.addHoksDiscussion(args.studentId, args.date);
+
+const removeHoksDiscussion = async (_, args: { studentId: string; discussionId: string }, context) =>
+    context.dataSources.studentManagementAPI.removeHoksDiscussion(args.studentId, args.discussionId);
+
 export const Mutation = {
     updateProfile,
+    setStudentAdvisor,
+    setGroupAdvisor,
+    setInactivityAlertDays,
+    addHoksDiscussion,
+    removeHoksDiscussion,
     login,
     devLogin,
     setStudentQualificationTitle,

@@ -799,6 +799,34 @@ class StudentManagementAPI extends RESTDataSource {
         return this.get(this.baseURL + `/profiles/teachers`)
     }
 
+    async getStudentAdvising(studentId: string) {
+        return this.get(this.baseURL + `/advising/students/${encodeURIComponent(studentId)}`)
+    }
+
+    async getMyAdvisees() {
+        return this.get(this.baseURL + `/advising/advisees`)
+    }
+
+    async setStudentAdvisor(studentId: string, advisorId: string | null) {
+        return this.put(this.baseURL + `/advising/students/${encodeURIComponent(studentId)}/advisor`, { body: { advisorId } })
+    }
+
+    async setGroupAdvisor(groupId: string, advisorId: string | null) {
+        return this.put(this.baseURL + `/advising/groups/${encodeURIComponent(groupId)}/advisor`, { body: { advisorId } })
+    }
+
+    async setInactivityAlertDays(studentId: string, days: number) {
+        return this.put(this.baseURL + `/advising/students/${encodeURIComponent(studentId)}/inactivity-days`, { body: { days } })
+    }
+
+    async addHoksDiscussion(studentId: string, date: string) {
+        return this.post(this.baseURL + `/advising/students/${encodeURIComponent(studentId)}/hoks-discussions`, { body: { date } })
+    }
+
+    async removeHoksDiscussion(studentId: string, discussionId: string) {
+        return this.delete(this.baseURL + `/advising/students/${encodeURIComponent(studentId)}/hoks-discussions/${encodeURIComponent(discussionId)}`)
+    }
+
     async updateProfile(userId: number, profile: Record<string, unknown>) {
         return this.put(this.baseURL + `/profiles/${userId}`, { body: profile })
     }

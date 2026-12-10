@@ -36,6 +36,10 @@ export const DiaryCommentNotification = Notification.discriminator("DiaryComment
 export const CurriculumUpdateNotification = Notification.discriminator("CurriculumUpdateNotification",
     new Schema({ partId: Number, unitId: Number, projectId: Number, message: String }, { discriminatorKey: "kind" }));
 
+/** A vastuuohjaaja's alert of a student: an absence (INACTIVE) or a HOKS discussion due (HOKS_DUE). */
+export const AdvisorAlertNotification = Notification.discriminator("AdvisorAlertNotification",
+    new Schema({ studentId: Number, studentName: String, groupName: String, alertKind: { type: String, enum: ["INACTIVE", "HOKS_DUE"] }, days: Number, message: String }, { discriminatorKey: "kind" }));
+
 export const ProjectStatusChangeNotification = Notification.discriminator("ProjectStatusChangeNotification",
     new Schema({ projectId: Number, message: String, status: { type: String, enum: ["ACCEPTED", "REJECTED"] }, teacherComment: String }, { discriminatorKey: "kind" }
     ));
