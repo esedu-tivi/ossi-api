@@ -776,6 +776,8 @@ const newLocal = `#graphql
         assignedProjectSingle(projectId:ID!): AssignedProjectSingleResponse!
         "The vastuuohjaaja; given only in the list of students (students), elsewhere null."
         advisor: PersonName
+        "The student's units done by their osaamiset: all acknowledged, or the whole unit acknowledged."
+        completedQualificationUnitIds: [ID!]
     }
 
     type StudentForInternship {
@@ -1977,6 +1979,18 @@ const newLocal = `#graphql
         advisees: [Advisee!]
     }
 
+    type MarkProjectsDoneResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        "The projects marked done now."
+        marked: Int
+        "The projects accepted already: left as they were."
+        alreadyDone: Int
+        "The osaamiset acknowledged with them."
+        acknowledged: Int
+    }
+
     type GroupAdvisorResponse {
         success: Boolean!
         status: Int!
@@ -2194,6 +2208,8 @@ const newLocal = `#graphql
         "Records a HOKS discussion held on the day (YYYY-MM-DD)."
         addHoksDiscussion(studentId: ID!, date: String!): StudentAdvisingResponse! @authenticatedAsTeacher
         removeHoksDiscussion(studentId: ID!, discussionId: ID!): StudentAdvisingResponse! @authenticatedAsTeacher
+        "Teacher: mark projects the student has done before (e.g. in the old OSSI) done, without a return. The note is the teacher's comment (default: Tehty vanhassa OSSIssa.); the projects' osaamiset are acknowledged unless acknowledgeCompetences is false."
+        markStudentProjectsDone(studentId: ID!, projectIds: [ID!]!, note: String, acknowledgeCompetences: Boolean): MarkProjectsDoneResponse! @authenticatedAsTeacher
 
         login(idToken: String!): LoginResponse!
 

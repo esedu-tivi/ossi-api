@@ -214,6 +214,21 @@ by all students and teachers, a student's by the teachers and the student
 non-archived staff; for a student the teachers who follow the student's group come first
 (`ownGroup`).
 
+#### Projects done before OSSI 2 (old OSSI)
+
+A student's earlier work does not move from the old OSSI. A reviewing teacher (ADMIN, TEACHER)
+marks such projects done: `POST /students/:id/completed-projects` `{ projectIds, note?,
+acknowledgeCompetences? }` (gateway `markStudentProjectsDone`, `utils/completed-projects.ts`).
+A project not started is created as ACCEPTED, one at work or returned is accepted; an accepted
+one is left as it is. The teacher is the reviewer and the note (default "Tehty vanhassa
+OSSIssa.") the teacher's comment, unless the project has one already. The projects' osaamiset
+are acknowledged (method PROJECT) unless `acknowledgeCompetences` is false. Logged as
+PROJECT_MARK_DONE; the student gets no notification.
+
+A unit is done on the board when all its projects are accepted, or when all its osaamiset are
+acknowledged or the whole unit is: `GET /competences/students/:id/completed-units` (gateway
+`Student.completedQualificationUnitIds`).
+
 #### Vastuuohjaaja and HOKS discussions
 
 Every student can have one vastuuohjaaja (`students.advisor_id`, a teacher), set by any approved
@@ -379,7 +394,7 @@ Production model:
 - `GHCR_TOKEN`
 - `GHCR_OWNER` (GitHub org/user owning GHCR images)
 - `IMAGE_TAG` (optional, default `staging`)
-- `APPLY_NGINX_CONF` (optional, default `0`; set `1` only when you want to apply `ossi2.esedu.fi` nginx config)
+- `APPLY_NGINX_CONF` (optional, default `0`; set `1` only when you want to apply `ossi2.esedu.fi` nginx config). It replaces `NGINX_CONF_DST` (default `/etc/nginx/sites-available/ossi2.esedu.fi`, the file `sites-enabled` links to), keeps a backup beside it and restores it if `nginx -t` fails. It never asks for a sudo password: without passwordless sudo it prints the commands for an admin instead.
 
 ### Manual deploy commands (run on server)
 

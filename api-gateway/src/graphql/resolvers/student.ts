@@ -35,7 +35,11 @@ const assignedProjectSingle: Resolver<{ id: number }, { projectId: number }> = a
     return await context.dataSources.studentManagementAPI.getStudentSingleAssignedProject(parent.id, args.projectId);
 };
 
+const completedQualificationUnitIds: Resolver<{ id: number }, null> = async (parent, _, context) =>
+    context.dataSources.studentManagementAPI.getCompetenceCompletedUnitIds(parent.id);
+
 export const Student = {
+    completedQualificationUnitIds,
     studyingQualification,
     studyingQualificationTitle,
     assignedQualificationUnits,

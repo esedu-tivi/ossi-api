@@ -22,6 +22,8 @@ export const ACTIVITY_ACTIONS = [
     "PROJECT_RETURN_CANCEL",
     "PROJECT_ACCEPT",
     "PROJECT_REJECT",
+    /** A teacher marked projects done before OSSI 2 (e.g. in the old OSSI) without a return. */
+    "PROJECT_MARK_DONE",
     // Tests, group works and external tasks
     "QUIZ_ATTEMPT",
     "TEAM_JOIN",

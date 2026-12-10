@@ -18,6 +18,7 @@ import { isLockedForStudent, reviewNotification, statusChange, type ProjectStatu
 import { assertWorktimeEntryEditable, checkWorktimeEntry } from "../utils/worktime.js";
 import { teachersOfStudentProject } from "../utils/teacher-scope.js";
 import { logActivity } from "prisma-orm/activity";
+import { markProjectsDone } from "../utils/completed-projects.js";
 
 const router = express.Router();
 
@@ -119,6 +120,28 @@ router.get("/", async (req, res, next) => {
             success: true,
             students: students.map(({ advisor, ...student }) => ({ ...parseStudent(student), advisor: advisor?.users ?? null }))
         })
+    } catch (error) {
+        next(error)
+    }
+})
+
+// A teacher marks projects the student has done before, e.g. in the old OSSI, done:
+// { projectIds, note?, acknowledgeCompetences? (default true) }. Reviewers only (teacher-roles).
+router.post("/:id/completed-projects", parseId, async (req: RequestWithId, res, next) => {
+    try {
+        const requester = getRequester(req)
+        if (requester && requester.type !== "TEACHER") throw new HttpError(403, "Vain opettaja voi kuitata projekteja tehdyiksi.")
+        const result = await markProjectsDone({
+            studentId: req.id,
+            projectIds: req.body?.projectIds,
+            note: req.body?.note,
+            acknowledgeCompetences: req.body?.acknowledgeCompetences,
+            teacherId: requester?.id ?? null,
+        })
+        await logActivity(result.marked.map(projectId => ({
+            action: "PROJECT_MARK_DONE" as const, userId: requester?.id, subjectUserId: req.id, projectId,
+        })))
+        res.json({ status: 200, success: true, marked: result.marked.length, alreadyDone: result.alreadyDone.length, acknowledged: result.acknowledged })
     } catch (error) {
         next(error)
     }
