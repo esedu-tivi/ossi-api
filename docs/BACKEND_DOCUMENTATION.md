@@ -214,6 +214,30 @@ by all students and teachers, a student's by the teachers and the student
 non-archived staff; for a student the teachers who follow the student's group come first
 (`ownGroup`).
 
+#### Vastuuohjaaja and HOKS discussions
+
+Every student can have one vastuuohjaaja (`students.advisor_id`, a teacher), set by any approved
+staff member (ADMIN, TEACHER, COUNSELOR), one by one or for a whole group
+(`/advising/...`, `handlers/advising-router.ts`; gateway `studentAdvising`, `myAdvisees`,
+`setStudentAdvisor`, `setGroupAdvisor`, `setInactivityAlertDays`, `addHoksDiscussion`,
+`removeHoksDiscussion`). Staff record the days of HOKS discussions (`hoks_discussions`).
+Every student should have one: the list of students (`GET /students`, gateway `students`)
+gives each student's `advisor` (null without one), and the teachers' list marks those without.
+
+`users.last_login_at` is every user's latest login: `logActivity` sets it for LOGIN and
+FIRST_LOGIN (all ways of logging in); the migration filled it from the activity log.
+
+Every hour (`utils/advisor.ts`) the advisor is told (`advisor_alerts`):
+- INACTIVE: the student has not logged in for `inactivity_alert_days` (default 14, set per
+  student, 0 = off), counted from the latest login, or from setting the advisor when none is
+  known. Once per absence; a login starts a new one.
+- HOKS_DUE: no HOKS discussion in 180 days (from the latest, or from setting the advisor),
+  repeated every 30 days until one is recorded.
+
+Each alert is an OSSI notification (`AdvisorAlertNotification`) at once, and once a day at
+`ADVISOR_DIGEST_HOUR` (Finnish time, default 8) each advisor gets one email of the alerts
+since the previous one (with `PUBLIC_URL` links). Without SMTP no email is sent.
+
 #### Images
 
 Images in the rich text of themes and projects are stored in Postgres (`images`: the bytes,

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import supertest from "supertest";
 import { createApp } from "../src/app.js";
 import {
+    AdvisorAlertNotification,
     DiaryCommentNotification,
     ProjectReturnNotification,
     ProjectStatusChangeNotification,
@@ -153,6 +154,35 @@ test("redis subscriber handler persists diary comment notifications for the stud
         assert.equal(saved[0].kind, "DiaryCommentNotification");
         assert.equal(saved[0].internshipId, 5);
         assert.equal(saved[0].supervisorName, "Maija Ohjaaja");
+    } finally {
+        restore();
+    }
+});
+
+test("redis subscriber handler persists a vastuuohjaaja's alert of a student", async () => {
+    const saved: any[] = [];
+    const restore = restoreSave(AdvisorAlertNotification, saved);
+
+    try {
+        await notificationSubscriberHandler(JSON.stringify({
+            recipients: [7],
+            notification: {
+                type: "AdvisorAlert",
+                studentId: 42,
+                studentName: "Tessi Testaaja",
+                groupName: "TVT25",
+                alertKind: "INACTIVE",
+                days: 15,
+                message: "Tessi Testaaja (TVT25) ei ole kirjautunut OSSIin 15 päivään.",
+            },
+        }));
+
+        assert.equal(saved.length, 1);
+        assert.equal(saved[0].recipient, "7");
+        assert.equal(saved[0].kind, "AdvisorAlertNotification");
+        assert.equal(saved[0].studentId, 42);
+        assert.equal(saved[0].alertKind, "INACTIVE");
+        assert.equal(saved[0].days, 15);
     } finally {
         restore();
     }

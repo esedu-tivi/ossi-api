@@ -108,14 +108,16 @@ router.get("/", async (req, res, next) => {
         const students = await prisma.student.findMany({
             include: {
                 group: true,
-                users: true
+                users: true,
+                // The vastuuohjaaja, so that the list shows a student without one.
+                advisor: { select: { users: { select: { id: true, firstName: true, lastName: true } } } }
             }
         })
 
         res.json({
             status: 200,
             success: true,
-            students: students.map(student => (parseStudent(student)))
+            students: students.map(({ advisor, ...student }) => ({ ...parseStudent(student), advisor: advisor?.users ?? null }))
         })
     } catch (error) {
         next(error)

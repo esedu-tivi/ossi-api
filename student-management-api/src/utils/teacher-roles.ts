@@ -40,6 +40,8 @@ export const TEACHER_ROLE_RULES: Rule[] = [
     { methods: WRITE, path: /^\/competences\//, roles: ALL },
     // HOKS: the student's qualification title and units.
     { methods: WRITE, path: /^\/students\/\d+\/(qualification_title|assigned_qualification_units)(\/|$)/, roles: ALL },
+    // A student's vastuuohjaaja, absence limit and HOKS discussions, as the HOKS.
+    { methods: WRITE, path: /^\/advising\//, roles: ALL },
     // The student's worktime reminder, and the teacher's own follow settings.
     { methods: WRITE, path: /^\/worktime\/students\/\d+\/reminder-days$/, roles: ALL },
     { methods: WRITE, path: /^\/teachers\//, roles: ALL },
