@@ -379,7 +379,7 @@ Production model:
 - `GHCR_TOKEN`
 - `GHCR_OWNER` (GitHub org/user owning GHCR images)
 - `IMAGE_TAG` (optional, default `staging`)
-- `APPLY_NGINX_CONF` (optional, default `0`; set `1` only when you want to apply `ossi2.esedu.fi` nginx config)
+- `APPLY_NGINX_CONF` (optional, default `0`; set `1` only when you want to apply `ossi2.esedu.fi` nginx config). It replaces `NGINX_CONF_DST` (default `/etc/nginx/sites-available/ossi2.esedu.fi`, the file `sites-enabled` links to), keeps a backup beside it and restores it if `nginx -t` fails. It never asks for a sudo password: without passwordless sudo it prints the commands for an admin instead.
 
 ### Manual deploy commands (run on server)
 

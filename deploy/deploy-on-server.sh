@@ -8,7 +8,8 @@ SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 APP_DIR="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
 COMPOSE_FILE="$APP_DIR/deploy/docker-compose.prod.yml"
 NGINX_CONF_SRC="$APP_DIR/deploy/nginx/ossi2.esedu.fi.conf"
-NGINX_CONF_DST="/etc/nginx/conf.d/ossi2.esedu.fi.conf"
+# The vhost Nginx uses on the server (sites-enabled/ossi2.esedu.fi links to it).
+NGINX_CONF_DST="${NGINX_CONF_DST:-/etc/nginx/sites-available/ossi2.esedu.fi}"
 
 if [ ! -f "$APP_DIR/.env" ]; then
   echo "Missing $APP_DIR/.env"
@@ -115,14 +116,29 @@ else
 fi
 
 if [ "${APPLY_NGINX_CONF:-0}" = "1" ]; then
-  $SUDO install -m 644 "$NGINX_CONF_SRC" "$NGINX_CONF_DST"
-  $SUDO nginx -t
-  if command -v systemctl >/dev/null 2>&1; then
-    $SUDO systemctl reload nginx
+  # The deploy user may have no sudo password: never wait for one (sudo -n). Without the
+  # rights, tell the commands for an admin; everything else is already deployed.
+  if [ -z "$SUDO" ] || $SUDO -n true 2>/dev/null; then
+    BACKUP="$NGINX_CONF_DST.bak-$(date +%Y%m%d-%H%M%S)"
+    if [ -f "$NGINX_CONF_DST" ]; then $SUDO -n cp "$NGINX_CONF_DST" "$BACKUP"; fi
+    $SUDO -n install -m 644 "$NGINX_CONF_SRC" "$NGINX_CONF_DST"
+    if ! $SUDO -n nginx -t; then
+      echo "Nginx config test failed: restoring the previous config"
+      if [ -f "$BACKUP" ]; then $SUDO -n cp "$BACKUP" "$NGINX_CONF_DST"; fi
+      exit 1
+    fi
+    if command -v systemctl >/dev/null 2>&1; then
+      $SUDO -n systemctl reload nginx
+    else
+      $SUDO -n service nginx reload
+    fi
+    echo "Nginx config applied: $NGINX_CONF_DST (previous: $BACKUP)"
   else
-    $SUDO service nginx reload
+    echo "No sudo rights without a password: Nginx config NOT applied. As an admin, run:"
+    echo "  sudo cp $NGINX_CONF_DST $NGINX_CONF_DST.bak-\$(date +%F)"
+    echo "  sudo install -m 644 $NGINX_CONF_SRC $NGINX_CONF_DST"
+    echo "  sudo nginx -t && sudo systemctl reload nginx"
   fi
-  echo "Nginx config applied: $NGINX_CONF_DST"
 else
   echo "Skipping Nginx changes (set APPLY_NGINX_CONF=1 to apply $NGINX_CONF_SRC)"
 fi
