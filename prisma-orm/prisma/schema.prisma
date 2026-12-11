@@ -404,6 +404,7 @@ model User {
   /// The latest login (any way of logging in), for telling a student's advisor of an absence.
   lastLoginAt             DateTime?                         @map("last_login_at") @db.Timestamptz(6)
   hoksDiscussionsRecorded HoksDiscussion[]                  @relation("HoksDiscussionRecorder")
+  instructionsUpdated     Instruction[]                     @relation("InstructionUpdater")
 
   @@map("users")
 }
@@ -870,4 +871,28 @@ model AdvisorAlert {
   @@index([advisorId, emailedAt])
   @@index([studentId, kind, createdAt])
   @@map("advisor_alerts")
+}
+
+enum InstructionAudience {
+  /// Students and staff.
+  ALL
+  /// Staff only.
+  STAFF
+}
+
+/// Ohjeet: general instructions, e.g. how to connect to the VPN. Written by staff; the text
+/// is HTML, sanitized by the user interface when shown.
+model Instruction {
+  id          Int                 @id @default(autoincrement())
+  title       String              @db.VarChar(200)
+  /// Groups the instructions on the page, e.g. "Yhteydet"; null = "Muut".
+  category    String?             @db.VarChar(100)
+  content     String              @default("")
+  audience    InstructionAudience @default(ALL)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedById Int?                @map("updated_by_id")
+  updatedBy   User?               @relation("InstructionUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("instructions")
 }

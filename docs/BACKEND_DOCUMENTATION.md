@@ -229,6 +229,16 @@ A unit is done on the board when all its projects are accepted, or when all its 
 acknowledged or the whole unit is: `GET /competences/students/:id/completed-units` (gateway
 `Student.completedQualificationUnitIds`).
 
+#### Ohjeet (instructions)
+
+General instructions, e.g. how to connect to the VPN (`instructions`,
+`handlers/instructions-router.ts`; gateway `instructions`, `instruction`, `createInstruction`,
+`updateInstruction`, `deleteInstruction`). Each has a title, an optional category that groups
+them, HTML content (sanitized by the user interface; images through `/images`) and an
+audience: ALL (students and staff) or STAFF. Admins and teachers write them (the default rule of
+`teacher-roles.ts`); counselors and students read, students only those for ALL. Listed by
+category, those without one last, then by title. The last writer is kept in `updated_by_id`.
+
 #### Vastuuohjaaja and HOKS discussions
 
 Every student can have one vastuuohjaaja (`students.advisor_id`, a teacher), set by any approved

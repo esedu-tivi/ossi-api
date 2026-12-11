@@ -324,8 +324,22 @@ const addHoksDiscussion = async (_, args: { studentId: string; date: string }, c
 const removeHoksDiscussion = async (_, args: { studentId: string; discussionId: string }, context) =>
     context.dataSources.studentManagementAPI.removeHoksDiscussion(args.studentId, args.discussionId);
 
+type InstructionInput = { title: string; category?: string | null; content: string; audience?: string | null };
+
+const createInstruction = async (_, args: { instruction: InstructionInput }, context) =>
+    context.dataSources.studentManagementAPI.createInstruction(args.instruction);
+
+const updateInstruction = async (_, args: { id: string; instruction: InstructionInput }, context) =>
+    context.dataSources.studentManagementAPI.updateInstruction(args.id, args.instruction);
+
+const deleteInstruction = async (_, args: { id: string }, context) =>
+    context.dataSources.studentManagementAPI.deleteInstruction(args.id);
+
 export const Mutation = {
     updateProfile,
+    createInstruction,
+    updateInstruction,
+    deleteInstruction,
     setStudentAdvisor,
     markStudentProjectsDone,
     setGroupAdvisor,

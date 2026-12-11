@@ -838,6 +838,26 @@ class StudentManagementAPI extends RESTDataSource {
         return this.delete(this.baseURL + `/advising/students/${encodeURIComponent(studentId)}/hoks-discussions/${encodeURIComponent(discussionId)}`)
     }
 
+    async getInstructions() {
+        return this.get(this.baseURL + `/instructions`)
+    }
+
+    async getInstruction(id: string) {
+        return this.get(this.baseURL + `/instructions/${encodeURIComponent(id)}`)
+    }
+
+    async createInstruction(instruction: Record<string, unknown>) {
+        return this.post(this.baseURL + `/instructions`, { body: instruction })
+    }
+
+    async updateInstruction(id: string, instruction: Record<string, unknown>) {
+        return this.put(this.baseURL + `/instructions/${encodeURIComponent(id)}`, { body: instruction })
+    }
+
+    async deleteInstruction(id: string) {
+        return this.delete(this.baseURL + `/instructions/${encodeURIComponent(id)}`)
+    }
+
     async updateProfile(userId: number, profile: Record<string, unknown>) {
         return this.put(this.baseURL + `/profiles/${userId}`, { body: profile })
     }
