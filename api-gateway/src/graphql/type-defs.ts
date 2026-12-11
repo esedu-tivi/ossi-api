@@ -138,6 +138,8 @@ const newLocal = `#graphql
         GROUP
         TEST
         EXTERNAL
+        "A qualification unit's näyttö: opens once the unit's other projects are accepted."
+        DEMO
     }
 
     "A quick test's question; isCorrect only for teachers."
@@ -380,7 +382,7 @@ const newLocal = `#graphql
     "Whether a test is open to a student (#83), and what is still to do."
     type TestAccess {
         open: Boolean!
-        "STARTED, TEACHER, THEME_DONE or COMPETENCES when open."
+        "STARTED, TEACHER, THEME_DONE or COMPETENCES when open; for a näyttö (DEMO) UNIT_DONE or UNIT_ACKNOWLEDGED."
         reason: String
         missingProjects: [TestMissingProject!]!
         missingCompetences: Int!
@@ -1248,7 +1250,7 @@ const newLocal = `#graphql
         time: DateTime!
     }
 
-    "A vastuuohjaaja's alert of a student: an absence (INACTIVE) or a HOKS discussion due (HOKS_DUE)."
+    "A vastuuohjaaja's alert of a student: an absence (INACTIVE), a HOKS discussion due (HOKS_DUE) or a näyttö's deadline near (DEMO_DEADLINE, with projectId)."
     type AdvisorAlertNotification {
         id: ID!
         studentId: ID!
@@ -1257,6 +1259,7 @@ const newLocal = `#graphql
         alertKind: String!
         days: Int!
         message: String!
+        projectId: ID
         hasBeenRead: Boolean!
         time: DateTime!
     }
@@ -2052,6 +2055,46 @@ const newLocal = `#graphql
         holidays: [SchoolHoliday!]
     }
 
+    "A student's näyttö (project of type DEMO) for the teachers' list."
+    type Demo {
+        studentId: ID!
+        firstName: String
+        lastName: String
+        groupName: String
+        "The student's vastuuohjaaja."
+        advisor: PersonName
+        projectId: ID!
+        projectName: String
+        "School days."
+        duration: Int
+        units: [DemoUnit!]!
+        status: String!
+        startDate: DateTime
+        "YYYY-MM-DD."
+        deadline: String
+        returnedAt: DateTime
+        reviewedAt: DateTime
+    }
+
+    type DemoUnit {
+        id: ID!
+        name: String
+    }
+
+    type DemosResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        demos: [Demo!]
+    }
+
+    type DemoResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        demo: Demo
+    }
+
     input SchoolHolidayInput {
         label: String!
         start: String!
@@ -2257,6 +2300,8 @@ const newLocal = `#graphql
         studySchedule(studentId: ID!): StudyScheduleResponse! @authenticated
         "The school's holidays, for computing the etenemissuunnitelmat."
         schoolHolidays: SchoolHolidaysResponse! @authenticated
+        "Näytöt at work; done also those accepted in the last 90 days."
+        demos(done: Boolean): DemosResponse! @authenticatedAsTeacher
         "The students whose vastuuohjaaja the teacher is."
         myAdvisees: AdviseesResponse! @authenticatedAsTeacher
         "Ohjeet the user may see: students those for all; by category and title."
@@ -2376,6 +2421,8 @@ const newLocal = `#graphql
         addSchoolHolidays(holidays: [SchoolHolidayInput!]!): SchoolHolidaysResponse! @authenticatedAsTeacher
         updateSchoolHoliday(id: ID!, holiday: SchoolHolidayInput!): SchoolHolidaysResponse! @authenticatedAsTeacher
         removeSchoolHoliday(id: ID!): SchoolHolidaysResponse! @authenticatedAsTeacher
+        "deadline YYYY-MM-DD, or null to clear it."
+        setDemoDeadline(studentId: ID!, projectId: ID!, deadline: String): DemoResponse! @authenticatedAsTeacher
         "Ohjeet are written by admins and teachers."
         createInstruction(instruction: InstructionInput!): InstructionResponse! @authenticatedAsTeacher
         updateInstruction(id: ID!, instruction: InstructionInput!): InstructionResponse! @authenticatedAsTeacher

@@ -37,7 +37,7 @@ interface ProjectBody {
     groupMax?: number
 }
 
-const PROJECT_TYPES = ["NORMAL", "QUICK_TEST", "GROUP", "TEST", "EXTERNAL"] as const;
+const PROJECT_TYPES = ["NORMAL", "QUICK_TEST", "GROUP", "TEST", "EXTERNAL", "DEMO"] as const;
 
 /** A project without its external task key (#85): the key's hash and hint are not given out. */
 function withoutKey<T extends object>(project: T) {

@@ -201,7 +201,7 @@ router.get("/:id/test-access", parseId, async (req: RequestWithId, res: Response
 /** Opening a test is for teachers (and admins); the role rule is in teacher-roles.ts. */
 function teacherOnly(req: RequestWithId) {
     const requester = getRequester(req);
-    if (requester && requester.type !== "TEACHER") throw new HttpError(403, "Vain opettaja voi avata testin.");
+    if (requester && requester.type !== "TEACHER") throw new HttpError(403, "Vain opettaja voi avata testin tai näytön.");
     return requester?.id ?? null;
 }
 
@@ -230,7 +230,7 @@ router.post("/:id/unlocks", parseId, async (req: RequestWithId, res: Response, n
     try {
         const unlockedById = teacherOnly(req);
         const project = await findProject(req.id);
-        if (project.type !== "TEST") throw new HttpError(400, "Vain testin voi avata.");
+        if (project.type !== "TEST" && project.type !== "DEMO") throw new HttpError(400, "Vain testin tai näytön voi avata.");
         const studentId = req.body?.studentId != null ? Number(req.body.studentId) : null;
         const groupId = req.body?.groupId != null ? Number(req.body.groupId) : null;
         if ((studentId === null) === (groupId === null)) throw new HttpError(400, "Valitse opiskelija tai ryhmä.");
