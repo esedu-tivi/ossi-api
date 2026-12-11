@@ -4,6 +4,8 @@
 //     per student, 0 = off). Told once per absence: a login starts a new one.
 //   - HOKS_DUE: no HOKS discussion in HOKS_INTERVAL_DAYS (180). Repeated every
 //     HOKS_REPEAT_DAYS (30) until one is recorded.
+//   - DEMO_DEADLINE: the deadline of a näyttö the student is doing (at work or to fix) is in
+//     DEMO_DEADLINE_NOTICE_DAYS (7) days or has passed. Once per deadline: a moved one is told again.
 // An absence counts from the latest login, also one before the advisor was set: the advisor
 // learns at once of a student long away. Without a login known (or a HOKS discussion
 // recorded), the time counts from when the advisor was set.
@@ -15,11 +17,13 @@
 import prisma from "prisma-orm";
 import { escapeHtml, type SendMail } from "./mailer.js";
 import { digestCutoff } from "./new-users.js";
+import { helsinkiDay } from "./school-days.js";
 
 export const HOKS_INTERVAL_DAYS = 180;
 export const HOKS_REPEAT_DAYS = 30;
 export const DEFAULT_INACTIVITY_DAYS = 14;
 export const MAX_INACTIVITY_DAYS = 365;
+export const DEMO_DEADLINE_NOTICE_DAYS = 7;
 
 const DAY = 24 * 60 * 60 * 1000;
 const TIME_ZONE = "Europe/Helsinki";
@@ -54,7 +58,7 @@ export async function createAdvisorAlerts(now = new Date()) {
             advisorAlerts: { orderBy: { createdAt: "desc" }, take: 20, select: { advisorId: true, kind: true, createdAt: true } },
         },
     });
-    const alerts: { advisorId: number; studentId: number; kind: "INACTIVE" | "HOKS_DUE"; days: number }[] = [];
+    const alerts: { advisorId: number; studentId: number; kind: "INACTIVE" | "HOKS_DUE" | "DEMO_DEADLINE"; days: number; projectId?: number; deadline?: Date }[] = [];
 
     for (const student of students) {
         const advisorId = student.advisorId!;
@@ -77,12 +81,52 @@ export async function createAdvisorAlerts(now = new Date()) {
             alerts.push({ advisorId, studentId: student.userId, kind: "HOKS_DUE", days: wholeDays(lastDiscussion ?? assignedAt, now) });
         }
     }
+    alerts.push(...await demoDeadlineAlerts(now));
     if (alerts.length) await prisma.advisorAlert.createMany({ data: alerts.map(a => ({ ...a, createdAt: now })) });
     return alerts.length;
 }
 
+/** Näytöt at work or to fix whose deadline is near or past, not yet told with that deadline. */
+async function demoDeadlineAlerts(now: Date) {
+    const today = helsinkiDay(now);
+    const limit = new Date(`${today}T00:00:00Z`);
+    limit.setUTCDate(limit.getUTCDate() + DEMO_DEADLINE_NOTICE_DAYS);
+    const demos = await prisma.assignedProjectsForStudent.findMany({
+        where: {
+            qualificationProjects: { type: "DEMO" },
+            projectStatus: { in: ["WORKING", "REJECTED"] },
+            deadlineDate: { not: null, lte: limit },
+        },
+        select: { studentId: true, projectId: true, deadlineDate: true },
+    });
+    // The student by studentId (the row's own Student relation is not always set).
+    const advisors = new Map((await prisma.student.findMany({
+        where: { userId: { in: [...new Set(demos.map(d => d.studentId))] }, advisorId: { not: null }, users: { archived: { not: true } } },
+        select: { userId: true, advisorId: true },
+    })).map(s => [s.userId, s.advisorId!]));
+    const alerts = [];
+    for (const demo of demos) {
+        const advisorId = advisors.get(demo.studentId);
+        if (!advisorId) continue;
+        // The deadline as a day: a teacher's is midnight in Finland or in UTC, both the same day here.
+        const day = helsinkiDay(demo.deadlineDate!);
+        const deadline = new Date(`${day}T00:00:00Z`);
+        const told = await prisma.advisorAlert.findFirst({
+            where: { studentId: demo.studentId, projectId: demo.projectId, kind: "DEMO_DEADLINE", deadline },
+            select: { id: true },
+        });
+        if (told) continue;
+        alerts.push({
+            advisorId, studentId: demo.studentId, kind: "DEMO_DEADLINE" as const,
+            days: wholeDays(new Date(`${today}T00:00:00Z`), deadline), projectId: demo.projectId, deadline,
+        });
+    }
+    return alerts;
+}
+
 type AlertWithStudent = {
-    kind: "INACTIVE" | "HOKS_DUE"; days: number; studentId: number;
+    kind: "INACTIVE" | "HOKS_DUE" | "DEMO_DEADLINE"; days: number; studentId: number;
+    deadline?: Date | null; project?: { name: string | null } | null;
     student: { users: { firstName: string; lastName: string; lastLoginAt: Date | null }; group: { groupName: string } | null; hoksDiscussions: { date: Date }[] };
 };
 
@@ -94,12 +138,20 @@ const alertInclude = {
             hoksDiscussions: { orderBy: { date: "desc" as const }, take: 1, select: { date: true } },
         },
     },
+    project: { select: { name: true } },
 };
 
 /** What an alert tells, e.g. "Tessi Testaaja (TVT25) ei ole kirjautunut OSSIin 15 päivään." */
 export function alertMessage(alert: AlertWithStudent) {
     const group = alert.student.group?.groupName;
     const who = `${studentName(alert.student.users)}${group ? ` (${group})` : ""}`;
+    if (alert.kind === "DEMO_DEADLINE") {
+        const demo = `näytön ${alert.project?.name ?? ""}`.trim();
+        const date = alert.deadline ? ` ${finnishDate(alert.deadline)}` : "";
+        if (alert.days < 0) return `${who}: ${demo} deadline${date} meni ${-alert.days} päivää sitten.`;
+        if (alert.days === 0) return `${who}: ${demo} deadline on tänään${date}.`;
+        return `${who}: ${demo} deadline on${date}, ${alert.days === 1 ? "huomenna" : `${alert.days} päivän päästä`}.`;
+    }
     if (alert.kind === "INACTIVE") {
         return alert.student.users.lastLoginAt
             ? `${who} ei ole kirjautunut OSSIin ${alert.days} päivään. Viimeksi ${finnishDate(alert.student.users.lastLoginAt)}.`
@@ -122,6 +174,7 @@ export async function notifyAdvisorAlerts(deps: AdvisorDeps) {
             notification: {
                 type: "AdvisorAlert", studentId: alert.studentId, studentName: studentName(alert.student.users),
                 groupName: alert.student.group?.groupName ?? null, alertKind: alert.kind, days: alert.days, message: alertMessage(alert),
+                projectId: alert.projectId ?? null,
             },
         });
         // Not sent now: tried again at the next round.
@@ -150,7 +203,10 @@ export async function sendAdvisorDigests(deps: AdvisorDeps) {
     for (const alerts of byAdvisor.values()) {
         const email = alerts[0].advisor.users.email;
         if (email && !alerts[0].advisor.users.archived) {
-            const rows = alerts.map(alert => ({ text: alertMessage(alert), url: link(`/teacherdashboard/students/${alert.studentId}`) }));
+            const rows = alerts.map(alert => ({
+                text: alertMessage(alert),
+                url: link(alert.kind === "DEMO_DEADLINE" ? "/demos" : `/teacherdashboard/students/${alert.studentId}`),
+            }));
             const ownPage = link("/teacherdashboard/advisees");
             try {
                 await deps.sendMail({

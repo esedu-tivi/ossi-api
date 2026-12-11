@@ -25,7 +25,7 @@ const projectField = (field: "type" | "passPercent" | "groupMin" | "groupMax", f
         return (await context.dataSources.studentManagementAPI.getProject(parent.id))?.project?.[field] ?? fallback;
     };
 
-// For a student, whether a test is open to them (#83); the service reads the student from the token.
+// For a student, whether a test or a näyttö is open to them (#83); the service reads the student from the token.
 // A teacher sees it on a student's board, where the project came through Student.assignedQualificationUnits.
 const testAccess: Resolver<ProjectParent & ForStudent & Record<string, unknown>, null> = async (parent, args, context) => {
     const studentId = context.user?.type === "STUDENT" ? undefined
@@ -33,7 +33,7 @@ const testAccess: Resolver<ProjectParent & ForStudent & Record<string, unknown>,
         : null;
     if (studentId === null) return null;
     const type = await projectField("type", "NORMAL")(parent, args, context);
-    if (type !== "TEST") return null;
+    if (type !== "TEST" && type !== "DEMO") return null;
     const access = await context.dataSources.studentManagementAPI.getTestAccess(parent.id, studentId);
     return access?.success ? access : null;
 };

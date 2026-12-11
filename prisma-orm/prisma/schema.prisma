@@ -158,6 +158,7 @@ model QualificationProject {
   teachers                    Teacher[]
 
   studentCompetences StudentCompetence[]
+  advisorAlerts      AdvisorAlert[]
 
   @@map("qualification_projects")
 }
@@ -644,6 +645,8 @@ enum ProjectType {
   GROUP
   TEST
   EXTERNAL
+  /// Näyttö of a tutkinnon osa: opens when the unit's other projects are accepted, or a teacher opens it.
+  DEMO
 
   @@map("enum_project_type")
 }
@@ -854,6 +857,8 @@ enum AdvisorAlertKind {
   INACTIVE
   /// No HOKS discussion in 180 days.
   HOKS_DUE
+  /// The deadline of a näyttö the student is doing is near (or past).
+  DEMO_DEADLINE
 }
 
 /// What a vastuuohjaaja has been told of a student: an OSSI notification at once and the
@@ -865,8 +870,12 @@ model AdvisorAlert {
   studentId  Int              @map("student_id")
   student    Student          @relation(fields: [studentId], references: [userId], onDelete: Cascade)
   kind       AdvisorAlertKind
-  /// The days without a login, or since the last HOKS discussion.
+  /// The days without a login, since the last HOKS discussion, or to a näyttö's deadline (negative when late).
   days       Int
+  /// DEMO_DEADLINE: the näyttö and its deadline when told; a new deadline is told again.
+  projectId  Int?                  @map("project_id")
+  project    QualificationProject? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deadline   DateTime?             @db.Date
   createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   notifiedAt DateTime?        @map("notified_at") @db.Timestamptz(6)
   emailedAt  DateTime?        @map("emailed_at") @db.Timestamptz(6)
