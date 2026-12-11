@@ -1956,6 +1956,158 @@ const newLocal = `#graphql
         advising: StudentAdvising
     }
 
+    "What a row of an etenemissuunnitelma is: a project, a näyttö or other work."
+    enum StudyScheduleRowKind {
+        PROJECT
+        DEMO
+        OTHER
+    }
+
+    "A row of an etenemissuunnitelma, in order."
+    type StudyScheduleRow {
+        key: String!
+        kind: StudyScheduleRowKind!
+        "The project of a PROJECT row; null when it has been removed."
+        projectId: ID
+        "The tutkinnon osa the row belongs to, e.g. a näyttö's."
+        unitId: ID
+        "Short theme or unit code, e.g. OHJ2."
+        theme: String!
+        label: String!
+        "Duration in school days."
+        days: Int!
+        note: String!
+    }
+
+    "The student's own break in an etenemissuunnitelma, e.g. an internship; the school's holidays are SchoolHoliday."
+    type StudyScheduleBreak {
+        key: String!
+        label: String!
+        "YYYY-MM-DD"
+        start: String!
+        "YYYY-MM-DD, included."
+        end: String!
+    }
+
+    "A student's etenemissuunnitelma; the dates are computed from the start, the rows and the breaks."
+    type StudySchedule {
+        studentId: ID!
+        title: String!
+        "The first school day, YYYY-MM-DD."
+        startDate: String!
+        "When the student's studies began (for the opiskelutodistus), YYYY-MM-DD."
+        studiesStartDate: String
+        rows: [StudyScheduleRow!]!
+        "The student's own breaks; the school's holidays (schoolHolidays) apply too."
+        breaks: [StudyScheduleBreak!]!
+        notes: String!
+        createdAt: DateTime!
+        updatedAt: DateTime!
+        updatedBy: PersonName
+    }
+
+    type StudyScheduleResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        "Null when no plan has been saved."
+        schedule: StudySchedule
+    }
+
+    input StudyScheduleRowInput {
+        key: String!
+        kind: StudyScheduleRowKind!
+        projectId: ID
+        unitId: ID
+        theme: String
+        label: String!
+        days: Int!
+        note: String
+    }
+
+    input StudyScheduleBreakInput {
+        key: String!
+        label: String!
+        start: String!
+        end: String!
+    }
+
+    "A holiday or another day without teaching of the school, set by admins; no work is planned on it."
+    type SchoolHoliday {
+        id: ID!
+        label: String!
+        "YYYY-MM-DD"
+        start: String!
+        "YYYY-MM-DD, included."
+        end: String!
+        updatedAt: DateTime!
+        updatedBy: PersonName
+    }
+
+    type SchoolHolidaysResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        "All, in order."
+        holidays: [SchoolHoliday!]
+    }
+
+    input SchoolHolidayInput {
+        label: String!
+        start: String!
+        end: String!
+    }
+
+    input StudyScheduleInput {
+        title: String!
+        startDate: String!
+        studiesStartDate: String
+        rows: [StudyScheduleRowInput!]!
+        breaks: [StudyScheduleBreakInput!]!
+        notes: String
+    }
+
+    "Who an instruction (ohje) is for."
+    enum InstructionAudience {
+        ALL
+        STAFF
+    }
+
+    "Ohjeet: a general instruction, e.g. how to connect to the VPN. The content is HTML."
+    type Instruction {
+        id: ID!
+        title: String!
+        "Groups the instructions; null = no category."
+        category: String
+        content: String!
+        audience: InstructionAudience!
+        createdAt: DateTime!
+        updatedAt: DateTime!
+        "Who saved it last."
+        updatedBy: PersonName
+    }
+
+    input InstructionInput {
+        title: String!
+        category: String
+        content: String!
+        audience: InstructionAudience
+    }
+
+    type InstructionsResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        instructions: [Instruction!]
+    }
+
+    type InstructionResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        instruction: Instruction
+    }
+
     "A student whose vastuuohjaaja the teacher is."
     type Advisee {
         studentId: ID!
@@ -2101,8 +2253,15 @@ const newLocal = `#graphql
         teacherProfiles: UserProfilesResponse! @authenticated
         "A student's vastuuohjaaja and HOKS discussions, for staff."
         studentAdvising(studentId: ID!): StudentAdvisingResponse! @authenticatedAsTeacher
+        "A student's etenemissuunnitelma, for staff and the student themself."
+        studySchedule(studentId: ID!): StudyScheduleResponse! @authenticated
+        "The school's holidays, for computing the etenemissuunnitelmat."
+        schoolHolidays: SchoolHolidaysResponse! @authenticated
         "The students whose vastuuohjaaja the teacher is."
         myAdvisees: AdviseesResponse! @authenticatedAsTeacher
+        "Ohjeet the user may see: students those for all; by category and title."
+        instructions: InstructionsResponse! @authenticated
+        instruction(id: ID!): InstructionResponse! @authenticated
         "The logged-in job supervisor's session; fails when it has ended or been revoked."
         jobSupervisorSession: JobSupervisorSessionResponse! @authenticatedAsJobSupervisor
         me: MeResponse! @authenticated
@@ -2208,6 +2367,19 @@ const newLocal = `#graphql
         "Records a HOKS discussion held on the day (YYYY-MM-DD)."
         addHoksDiscussion(studentId: ID!, date: String!): StudentAdvisingResponse! @authenticatedAsTeacher
         removeHoksDiscussion(studentId: ID!, discussionId: ID!): StudentAdvisingResponse! @authenticatedAsTeacher
+        "Saves a student's etenemissuunnitelma, replacing the one saved before."
+        saveStudySchedule(studentId: ID!, schedule: StudyScheduleInput!): StudyScheduleResponse! @authenticatedAsTeacher
+        removeStudySchedule(studentId: ID!): StudyScheduleResponse! @authenticatedAsTeacher
+        "Logs that the teacher made an opiskelutodistus for the student (the PDF is made in the browser)."
+        logStudyCertificate(studentId: ID!): GenericResponse! @authenticatedAsTeacher
+        "Admins: adds one or more of the school's holidays."
+        addSchoolHolidays(holidays: [SchoolHolidayInput!]!): SchoolHolidaysResponse! @authenticatedAsTeacher
+        updateSchoolHoliday(id: ID!, holiday: SchoolHolidayInput!): SchoolHolidaysResponse! @authenticatedAsTeacher
+        removeSchoolHoliday(id: ID!): SchoolHolidaysResponse! @authenticatedAsTeacher
+        "Ohjeet are written by admins and teachers."
+        createInstruction(instruction: InstructionInput!): InstructionResponse! @authenticatedAsTeacher
+        updateInstruction(id: ID!, instruction: InstructionInput!): InstructionResponse! @authenticatedAsTeacher
+        deleteInstruction(id: ID!): InstructionResponse! @authenticatedAsTeacher
         "Teacher: mark projects the student has done before (e.g. in the old OSSI) done, without a return. The note is the teacher's comment (default: Tehty vanhassa OSSIssa.); the projects' osaamiset are acknowledged unless acknowledgeCompetences is false."
         markStudentProjectsDone(studentId: ID!, projectIds: [ID!]!, note: String, acknowledgeCompetences: Boolean): MarkProjectsDoneResponse! @authenticatedAsTeacher
 
@@ -2266,6 +2438,8 @@ const newLocal = `#graphql
         "Accepting acknowledges the project's osaamiset (#62): competenceIds of them, all when not given, none with []."
         changeProjectStatus(id: ID!, status: ProjectStatus!, studentId: ID!, teacherComment: String, competenceIds: [ID!]): ChangeProjectStatusResponse! @authenticatedAsTeacher
         updatePartOrder(unitId: ID!, partOrder: [ID!]!): GenericResponse! @authenticatedAsTeacher
+        "The theme's projects in a new order: exactly the theme's projects. Admins only."
+        updatePartProjectOrder(partId: ID!, projectOrder: [ID!]!): GenericResponse! @authenticatedAsTeacher
         createProjectTag(name: String!): CreateProjectTagResponse! @authenticatedAsTeacher
         createProjectTags(names: [String!]!): ProjectTagsResponse! @authenticatedAsTeacher
         assignProjectToStudent(studentId: ID! , projectId:ID! ): GenericResponse!  @authenticated

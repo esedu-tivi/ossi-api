@@ -29,6 +29,9 @@ import { SupervisorAccessRouter } from './handlers/supervisor-access-router.js';
 import { ProfileRouter } from './handlers/profile-router.js';
 import { ImageRouter } from './handlers/image-router.js';
 import { AdvisingRouter } from './handlers/advising-router.js';
+import { InstructionsRouter } from './handlers/instructions-router.js';
+import { StudyScheduleRouter } from './handlers/study-schedule-router.js';
+import { SchoolHolidaysRouter } from './handlers/school-holidays-router.js';
 
 const app = express();
 
@@ -52,6 +55,9 @@ app.use("/teachers", TeacherRouter);
 app.use("/profiles", ProfileRouter);
 app.use("/images", ImageRouter);
 app.use("/advising", AdvisingRouter);
+app.use("/instructions", InstructionsRouter);
+app.use("/study-schedules", StudyScheduleRouter);
+app.use("/school-holidays", SchoolHolidaysRouter);
 app.use("/qualification/projects/tags", ProjectTagsRouter)
 app.use("/qualification/projects", QuizRouter);
 app.use("/qualification/projects", ExternalManageRouter);

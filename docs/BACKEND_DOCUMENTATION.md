@@ -200,6 +200,12 @@ themes), and the followers of a unit when its themes are reordered or it is take
 of use (`utils/curriculum-notifications.ts`). The teacher who made the change is not
 notified, and nothing is sent when nothing changed.
 
+The order of a unit's themes is set with `POST /qualification/units/:id/part_order`
+(gateway `updatePartOrder`), and the order of a theme's projects alone, without saving the
+theme, with `PUT /qualification/parts/:id/project_order` `{ projectOrder }` (gateway
+`updatePartProjectOrder`; exactly the theme's projects, admins only). The content editor
+(`/curriculum` in the user interface) uses both.
+
 #### Profiles
 
 A user writes their own profile (`user_profiles`, `/profiles/:id`; gateway `profile(userId)`,
@@ -229,6 +235,16 @@ A unit is done on the board when all its projects are accepted, or when all its 
 acknowledged or the whole unit is: `GET /competences/students/:id/completed-units` (gateway
 `Student.completedQualificationUnitIds`).
 
+#### Ohjeet (instructions)
+
+General instructions, e.g. how to connect to the VPN (`instructions`,
+`handlers/instructions-router.ts`; gateway `instructions`, `instruction`, `createInstruction`,
+`updateInstruction`, `deleteInstruction`). Each has a title, an optional category that groups
+them, HTML content (sanitized by the user interface; images through `/images`) and an
+audience: ALL (students and staff) or STAFF. Admins and teachers write them (the default rule of
+`teacher-roles.ts`); counselors and students read, students only those for ALL. Listed by
+category, those without one last, then by title. The last writer is kept in `updated_by_id`.
+
 #### Vastuuohjaaja and HOKS discussions
 
 Every student can have one vastuuohjaaja (`students.advisor_id`, a teacher), set by any approved
@@ -252,6 +268,31 @@ Every hour (`utils/advisor.ts`) the advisor is told (`advisor_alerts`):
 Each alert is an OSSI notification (`AdvisorAlertNotification`) at once, and once a day at
 `ADVISOR_DIGEST_HOUR` (Finnish time, default 8) each advisor gets one email of the alerts
 since the previous one (with `PUBLIC_URL` links). Without SMTP no email is sent.
+
+#### Etenemissuunnitelma and opiskelutodistus
+
+A student can have one etenemissuunnitelma (`study_schedules`, `handlers/study-schedule-router.ts`;
+gateway `studySchedule`, `saveStudySchedule`, `removeStudySchedule`). Any approved staff member
+saves or removes it (`PUT`/`DELETE /study-schedules/students/:id`); the student reads only their own
+(`GET`). It keeps the title, the first school day (`start_date`), when the studies began
+(`studies_start_date`, for the opiskelutodistus), the notes and two JSON lists:
+
+- `rows`, in order: `{ key, kind: PROJECT | DEMO | OTHER, projectId, unitId, theme, label, days, note }`,
+  `days` being school days (0–365). A row of a project removed since keeps its label without `projectId`.
+- `breaks`: the student's own breaks `{ key, label, start, end }` (`YYYY-MM-DD`), e.g. internships.
+
+The school's holidays and other days without teaching are shared by every plan (`school_holidays`,
+`handlers/school-holidays-router.ts`; gateway `schoolHolidays`, `addSchoolHolidays`,
+`updateSchoolHoliday`, `removeSchoolHoliday`): admins set them in Ylläpito → Lomat (`POST`, `PUT`,
+`DELETE /school-holidays`), every logged-in teacher and student reads them (`GET`). A change moves
+every plan's dates, as the plans keep only their rows. A holiday is at most 120 days.
+
+The dates are not stored: the front computes them (`src/lib/study-schedule.ts`), skipping weekends,
+Finnish public holidays (computed, not stored), the school's holidays and the student's own breaks,
+and makes the PDFs in the browser. A plan reaching a school year without holidays tells so. The front makes the
+opiskelutodistus from the HOKS and the plan without saving it; `POST /study-schedules/students/:id/certificate`
+(gateway `logStudyCertificate`) only logs who made one. Activity: `STUDY_SCHEDULE_CREATE`,
+`STUDY_SCHEDULE_UPDATE`, `STUDY_SCHEDULE_REMOVE`, `STUDY_CERTIFICATE_PRINT`.
 
 #### Images
 

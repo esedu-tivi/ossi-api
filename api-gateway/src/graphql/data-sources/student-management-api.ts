@@ -236,6 +236,10 @@ class StudentManagementAPI extends RESTDataSource {
         );
     }
 
+    async updatePartProjectOrder(partId: string, projectOrder: string[]) {
+        return this.put(this.baseURL + `/qualification/parts/${encodeURIComponent(partId)}/project_order`, { body: { projectOrder } });
+    }
+
     async updatePartOrder(id, partOrder) {
         return this.post(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/${id}/part_order`,
@@ -836,6 +840,58 @@ class StudentManagementAPI extends RESTDataSource {
 
     async removeHoksDiscussion(studentId: string, discussionId: string) {
         return this.delete(this.baseURL + `/advising/students/${encodeURIComponent(studentId)}/hoks-discussions/${encodeURIComponent(discussionId)}`)
+    }
+
+    async getStudySchedule(studentId: string) {
+        return this.get(this.baseURL + `/study-schedules/students/${encodeURIComponent(studentId)}`)
+    }
+
+    async saveStudySchedule(studentId: string, schedule: object) {
+        return this.put(this.baseURL + `/study-schedules/students/${encodeURIComponent(studentId)}`, { body: schedule })
+    }
+
+    async removeStudySchedule(studentId: string) {
+        return this.delete(this.baseURL + `/study-schedules/students/${encodeURIComponent(studentId)}`)
+    }
+
+    async logStudyCertificate(studentId: string) {
+        return this.post(this.baseURL + `/study-schedules/students/${encodeURIComponent(studentId)}/certificate`)
+    }
+
+    async getSchoolHolidays() {
+        return this.get(this.baseURL + `/school-holidays`)
+    }
+
+    async addSchoolHolidays(holidays: object[]) {
+        return this.post(this.baseURL + `/school-holidays`, { body: { holidays } })
+    }
+
+    async updateSchoolHoliday(id: string, holiday: object) {
+        return this.put(this.baseURL + `/school-holidays/${encodeURIComponent(id)}`, { body: holiday })
+    }
+
+    async removeSchoolHoliday(id: string) {
+        return this.delete(this.baseURL + `/school-holidays/${encodeURIComponent(id)}`)
+    }
+
+    async getInstructions() {
+        return this.get(this.baseURL + `/instructions`)
+    }
+
+    async getInstruction(id: string) {
+        return this.get(this.baseURL + `/instructions/${encodeURIComponent(id)}`)
+    }
+
+    async createInstruction(instruction: Record<string, unknown>) {
+        return this.post(this.baseURL + `/instructions`, { body: instruction })
+    }
+
+    async updateInstruction(id: string, instruction: Record<string, unknown>) {
+        return this.put(this.baseURL + `/instructions/${encodeURIComponent(id)}`, { body: instruction })
+    }
+
+    async deleteInstruction(id: string) {
+        return this.delete(this.baseURL + `/instructions/${encodeURIComponent(id)}`)
     }
 
     async updateProfile(userId: number, profile: Record<string, unknown>) {

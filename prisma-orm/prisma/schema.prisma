@@ -325,6 +325,7 @@ model Student {
   /// After how many days without a login the advisor is told; null or 0 = not told.
   inactivityAlertDays                   Int?                                   @default(14) @map("inactivity_alert_days")
   hoksDiscussions                       HoksDiscussion[]
+  studySchedule                         StudySchedule?
   advisorAlerts                         AdvisorAlert[]
 
   competences     StudentCompetence[]
@@ -404,6 +405,9 @@ model User {
   /// The latest login (any way of logging in), for telling a student's advisor of an absence.
   lastLoginAt             DateTime?                         @map("last_login_at") @db.Timestamptz(6)
   hoksDiscussionsRecorded HoksDiscussion[]                  @relation("HoksDiscussionRecorder")
+  instructionsUpdated     Instruction[]                     @relation("InstructionUpdater")
+  studySchedulesUpdated   StudySchedule[]                   @relation("StudyScheduleUpdater")
+  schoolHolidaysUpdated   SchoolHoliday[]                   @relation("SchoolHolidayUpdater")
 
   @@map("users")
 }
@@ -870,4 +874,69 @@ model AdvisorAlert {
   @@index([advisorId, emailedAt])
   @@index([studentId, kind, createdAt])
   @@map("advisor_alerts")
+}
+
+enum InstructionAudience {
+  /// Students and staff.
+  ALL
+  /// Staff only.
+  STAFF
+}
+
+/// Ohjeet: general instructions, e.g. how to connect to the VPN. Written by staff; the text
+/// is HTML, sanitized by the user interface when shown.
+model Instruction {
+  id          Int                 @id @default(autoincrement())
+  title       String              @db.VarChar(200)
+  /// Groups the instructions on the page, e.g. "Yhteydet"; null = "Muut".
+  category    String?             @db.VarChar(100)
+  content     String              @default("")
+  audience    InstructionAudience @default(ALL)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedById Int?                @map("updated_by_id")
+  updatedBy   User?               @relation("InstructionUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("instructions")
+}
+
+// A student's etenemissuunnitelma: projects and other work (e.g. näytöt) in order with their
+// durations in school days, and holidays. The dates are computed from these in the front.
+model StudySchedule {
+  studentId   Int      @id @map("student_id")
+  student     Student  @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  title       String   @db.VarChar(200)
+  /// The first school day of the plan.
+  startDate   DateTime @map("start_date") @db.Date
+  /// When the student's studies began, for the opiskelutodistus.
+  studiesStartDate DateTime? @map("studies_start_date") @db.Date
+  /// [{ key, kind: PROJECT | DEMO | OTHER, projectId, unitId, theme, label, days, note }] in order.
+  rows        Json     @default("[]")
+  /// The student's own breaks, e.g. internships: [{ key, label, start: "YYYY-MM-DD", end: "YYYY-MM-DD" }].
+  /// No work is planned on these days, nor on the school holidays (SchoolHoliday).
+  breaks      Json     @default("[]")
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedById Int?     @map("updated_by_id")
+  updatedBy   User?    @relation("StudyScheduleUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("study_schedules")
+}
+
+// Holidays and other days without teaching of the school (joululoma, koulutuspäivä…), set by
+// admins: no work is planned on them in the students' etenemissuunnitelmat.
+model SchoolHoliday {
+  id          Int      @id @default(autoincrement())
+  label       String   @db.VarChar(100)
+  startDate   DateTime @map("start_date") @db.Date
+  /// The last day, included.
+  endDate     DateTime @map("end_date") @db.Date
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedById Int?     @map("updated_by_id")
+  updatedBy   User?    @relation("SchoolHolidayUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([startDate])
+  @@map("school_holidays")
 }

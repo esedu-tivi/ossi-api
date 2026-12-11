@@ -108,6 +108,9 @@ const updatePartOrder = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.updatePartOrder(args.unitId, { partOrder: args.partOrder });
 }
 
+const updatePartProjectOrder = async (_, args: { partId: string; projectOrder: string[] }, context) =>
+    context.dataSources.studentManagementAPI.updatePartProjectOrder(args.partId, args.projectOrder);
+
 const createProjectTag = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.createProjectTag({ tagName: args.name });
 }
@@ -324,14 +327,52 @@ const addHoksDiscussion = async (_, args: { studentId: string; date: string }, c
 const removeHoksDiscussion = async (_, args: { studentId: string; discussionId: string }, context) =>
     context.dataSources.studentManagementAPI.removeHoksDiscussion(args.studentId, args.discussionId);
 
+const saveStudySchedule = async (_, args: { studentId: string; schedule: object }, context) =>
+    context.dataSources.studentManagementAPI.saveStudySchedule(args.studentId, args.schedule);
+
+const removeStudySchedule = async (_, args: { studentId: string }, context) =>
+    context.dataSources.studentManagementAPI.removeStudySchedule(args.studentId);
+
+const logStudyCertificate = async (_, args: { studentId: string }, context) =>
+    context.dataSources.studentManagementAPI.logStudyCertificate(args.studentId);
+
+const addSchoolHolidays = async (_, args: { holidays: object[] }, context) =>
+    context.dataSources.studentManagementAPI.addSchoolHolidays(args.holidays);
+
+const updateSchoolHoliday = async (_, args: { id: string; holiday: object }, context) =>
+    context.dataSources.studentManagementAPI.updateSchoolHoliday(args.id, args.holiday);
+
+const removeSchoolHoliday = async (_, args: { id: string }, context) =>
+    context.dataSources.studentManagementAPI.removeSchoolHoliday(args.id);
+
+type InstructionInput = { title: string; category?: string | null; content: string; audience?: string | null };
+
+const createInstruction = async (_, args: { instruction: InstructionInput }, context) =>
+    context.dataSources.studentManagementAPI.createInstruction(args.instruction);
+
+const updateInstruction = async (_, args: { id: string; instruction: InstructionInput }, context) =>
+    context.dataSources.studentManagementAPI.updateInstruction(args.id, args.instruction);
+
+const deleteInstruction = async (_, args: { id: string }, context) =>
+    context.dataSources.studentManagementAPI.deleteInstruction(args.id);
+
 export const Mutation = {
     updateProfile,
+    createInstruction,
+    updateInstruction,
+    deleteInstruction,
     setStudentAdvisor,
     markStudentProjectsDone,
     setGroupAdvisor,
     setInactivityAlertDays,
     addHoksDiscussion,
     removeHoksDiscussion,
+    saveStudySchedule,
+    removeStudySchedule,
+    logStudyCertificate,
+    addSchoolHolidays,
+    updateSchoolHoliday,
+    removeSchoolHoliday,
     login,
     devLogin,
     setStudentQualificationTitle,
@@ -369,6 +410,7 @@ export const Mutation = {
     importLegacyThemeDays,
     importLegacyProjects,
     updatePartOrder,
+    updatePartProjectOrder,
     createProjectTag,
     createProjectTags,
     assignProjectToStudent,
