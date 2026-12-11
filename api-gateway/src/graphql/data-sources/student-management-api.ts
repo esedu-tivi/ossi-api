@@ -236,6 +236,10 @@ class StudentManagementAPI extends RESTDataSource {
         );
     }
 
+    async updatePartProjectOrder(partId: string, projectOrder: string[]) {
+        return this.put(this.baseURL + `/qualification/parts/${encodeURIComponent(partId)}/project_order`, { body: { projectOrder } });
+    }
+
     async updatePartOrder(id, partOrder) {
         return this.post(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/qualification/units/${id}/part_order`,

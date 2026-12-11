@@ -2314,6 +2314,8 @@ const newLocal = `#graphql
         "Accepting acknowledges the project's osaamiset (#62): competenceIds of them, all when not given, none with []."
         changeProjectStatus(id: ID!, status: ProjectStatus!, studentId: ID!, teacherComment: String, competenceIds: [ID!]): ChangeProjectStatusResponse! @authenticatedAsTeacher
         updatePartOrder(unitId: ID!, partOrder: [ID!]!): GenericResponse! @authenticatedAsTeacher
+        "The theme's projects in a new order: exactly the theme's projects. Admins only."
+        updatePartProjectOrder(partId: ID!, projectOrder: [ID!]!): GenericResponse! @authenticatedAsTeacher
         createProjectTag(name: String!): CreateProjectTagResponse! @authenticatedAsTeacher
         createProjectTags(names: [String!]!): ProjectTagsResponse! @authenticatedAsTeacher
         assignProjectToStudent(studentId: ID! , projectId:ID! ): GenericResponse!  @authenticated

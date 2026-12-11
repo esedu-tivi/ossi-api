@@ -5,7 +5,7 @@ import assert from 'node:assert';
 import supertest from 'supertest';
 import prisma from 'prisma-orm';
 import app from '../src/app.js';
-import { writePartsAndProjectsTestBaseData } from './test-helper.js';
+import { authAs, createTestUser, deleteTestUsers, writePartsAndProjectsTestBaseData } from './test-helper.js';
 import { getExternalQualificationData } from '../src/utils/eperuste.js';
 
 const api = supertest(app);
@@ -73,4 +73,48 @@ test('a project added to a theme in its own form goes last in the theme', async 
     where: { qualificationProjectId_qualificationUnitPartId: { qualificationProjectId: moved, qualificationUnitPartId: partId } },
   });
   assert.strictEqual(place.partOrderIndex, 3);
+});
+
+const setOrder = (projectOrder: unknown, headers: Record<string, string> = {}) =>
+  api.put(`/qualification/parts/${partId}/project_order`).set(headers).send({ projectOrder }).expect(200);
+
+test('the theme\'s projects are put in a new order, only their places changing', async () => {
+  const [a, b, c] = projectIds;
+  await placeIn(a, 0);
+  await placeIn(b, 1);
+  await placeIn(c, 2);
+  const response = await setOrder([c, a, b].map(String));
+  assert.strictEqual(response.body.success, true);
+  assert.deepStrictEqual(await themeProjects(), [c, a, b]);
+  assert.strictEqual(await prisma.qualificationProjectsPartsRelation.count({ where: { qualificationUnitPartId: partId } }), 3);
+});
+
+test('a new order must have exactly the theme\'s projects', async () => {
+  const [a, b, c] = projectIds;
+  await placeIn(a, 0);
+  await placeIn(b, 1);
+  for (const order of [[a], [a, b, c], [a, a], [b, 'x'], 'a,b']) {
+    const response = await setOrder(order);
+    assert.strictEqual(response.body.status, 400, JSON.stringify(order));
+  }
+  assert.deepStrictEqual(await themeProjects(), [a, b]);
+  const missing = await api.put('/qualification/parts/999999999/project_order').send({ projectOrder: [] }).expect(200);
+  assert.strictEqual(missing.body.status, 404);
+});
+
+test('only an admin orders a theme\'s projects', async () => {
+  const [a, b] = projectIds;
+  await placeIn(a, 0);
+  await placeIn(b, 1);
+  const [admin, teacher] = await Promise.all([createTestUser('TEACHER', 'ADMIN'), createTestUser('TEACHER', 'TEACHER')]);
+  try {
+    const refused = await setOrder([b, a], authAs(teacher, 'TEACHER'));
+    assert.strictEqual(refused.body.status, 403);
+    assert.deepStrictEqual(await themeProjects(), [a, b]);
+    const done = await setOrder([b, a], authAs(admin, 'TEACHER'));
+    assert.strictEqual(done.body.success, true);
+    assert.deepStrictEqual(await themeProjects(), [b, a]);
+  } finally {
+    await deleteTestUsers([admin, teacher]);
+  }
 });

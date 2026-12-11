@@ -108,6 +108,9 @@ const updatePartOrder = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.updatePartOrder(args.unitId, { partOrder: args.partOrder });
 }
 
+const updatePartProjectOrder = async (_, args: { partId: string; projectOrder: string[] }, context) =>
+    context.dataSources.studentManagementAPI.updatePartProjectOrder(args.partId, args.projectOrder);
+
 const createProjectTag = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.createProjectTag({ tagName: args.name });
 }
@@ -383,6 +386,7 @@ export const Mutation = {
     importLegacyThemeDays,
     importLegacyProjects,
     updatePartOrder,
+    updatePartProjectOrder,
     createProjectTag,
     createProjectTags,
     assignProjectToStudent,
