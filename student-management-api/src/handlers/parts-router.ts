@@ -307,4 +307,43 @@ router.put("/:id", parseId, async (req: RequestWithId, res, next) => {
     }
 });
 
+// The theme's projects in a new order, e.g. from the content editor: { projectOrder } has
+// exactly the theme's projects. Only their places change; the followers are told.
+router.put("/:id/project_order", parseId, async (req: RequestWithId, res, next) => {
+    try {
+        const order = req.body?.projectOrder;
+        if (!Array.isArray(order)) throw new HttpError(400, "projectOrder missing or not an array.");
+        const ids = order.map(Number);
+        if (ids.some(id => !Number.isInteger(id)) || new Set(ids).size !== ids.length) {
+            throw new HttpError(400, "Virheellinen projektien järjestys.");
+        }
+
+        const before = await themeSnapshot(req.id);
+        if (!before) throw new HttpError(404, "Teemaa ei löytynyt.");
+        const current = before.projects.map(p => p.qualificationProjects.id);
+        if (current.length !== ids.length || !current.every(id => ids.includes(id))) {
+            throw new HttpError(400, "Teeman projektit ovat muuttuneet. Lataa sivu uudelleen ja yritä uudestaan.");
+        }
+
+        await prisma.$transaction(ids.map((projectId, index) => prisma.qualificationProjectsPartsRelation.updateMany({
+            where: { qualificationUnitPartId: req.id, qualificationProjectId: projectId },
+            data: { partOrderIndex: index },
+        })));
+
+        const after = await themeSnapshot(req.id);
+        const message = after ? themeEditMessage(themeEdit(before, after)) : null;
+        if (after && message) {
+            await notifyCurriculumChange(
+                { message, partId: req.id, unitId: after.qualificationUnitId },
+                { partIds: [req.id], unitIds: [after.qualificationUnitId] },
+                getRequester(req)?.id,
+            );
+        }
+
+        res.json({ status: 200, success: true });
+    } catch (error) {
+        next(error);
+    }
+});
+
 export const PartsRouter = router;

@@ -200,6 +200,12 @@ themes), and the followers of a unit when its themes are reordered or it is take
 of use (`utils/curriculum-notifications.ts`). The teacher who made the change is not
 notified, and nothing is sent when nothing changed.
 
+The order of a unit's themes is set with `POST /qualification/units/:id/part_order`
+(gateway `updatePartOrder`), and the order of a theme's projects alone, without saving the
+theme, with `PUT /qualification/parts/:id/project_order` `{ projectOrder }` (gateway
+`updatePartProjectOrder`; exactly the theme's projects, admins only). The content editor
+(`/curriculum` in the user interface) uses both.
+
 #### Profiles
 
 A user writes their own profile (`user_profiles`, `/profiles/:id`; gateway `profile(userId)`,
