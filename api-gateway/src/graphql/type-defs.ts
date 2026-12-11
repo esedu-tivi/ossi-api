@@ -1956,6 +1956,47 @@ const newLocal = `#graphql
         advising: StudentAdvising
     }
 
+    "Who an instruction (ohje) is for."
+    enum InstructionAudience {
+        ALL
+        STAFF
+    }
+
+    "Ohjeet: a general instruction, e.g. how to connect to the VPN. The content is HTML."
+    type Instruction {
+        id: ID!
+        title: String!
+        "Groups the instructions; null = no category."
+        category: String
+        content: String!
+        audience: InstructionAudience!
+        createdAt: DateTime!
+        updatedAt: DateTime!
+        "Who saved it last."
+        updatedBy: PersonName
+    }
+
+    input InstructionInput {
+        title: String!
+        category: String
+        content: String!
+        audience: InstructionAudience
+    }
+
+    type InstructionsResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        instructions: [Instruction!]
+    }
+
+    type InstructionResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        instruction: Instruction
+    }
+
     "A student whose vastuuohjaaja the teacher is."
     type Advisee {
         studentId: ID!
@@ -2103,6 +2144,9 @@ const newLocal = `#graphql
         studentAdvising(studentId: ID!): StudentAdvisingResponse! @authenticatedAsTeacher
         "The students whose vastuuohjaaja the teacher is."
         myAdvisees: AdviseesResponse! @authenticatedAsTeacher
+        "Ohjeet the user may see: students those for all; by category and title."
+        instructions: InstructionsResponse! @authenticated
+        instruction(id: ID!): InstructionResponse! @authenticated
         "The logged-in job supervisor's session; fails when it has ended or been revoked."
         jobSupervisorSession: JobSupervisorSessionResponse! @authenticatedAsJobSupervisor
         me: MeResponse! @authenticated
@@ -2208,6 +2252,10 @@ const newLocal = `#graphql
         "Records a HOKS discussion held on the day (YYYY-MM-DD)."
         addHoksDiscussion(studentId: ID!, date: String!): StudentAdvisingResponse! @authenticatedAsTeacher
         removeHoksDiscussion(studentId: ID!, discussionId: ID!): StudentAdvisingResponse! @authenticatedAsTeacher
+        "Ohjeet are written by admins and teachers."
+        createInstruction(instruction: InstructionInput!): InstructionResponse! @authenticatedAsTeacher
+        updateInstruction(id: ID!, instruction: InstructionInput!): InstructionResponse! @authenticatedAsTeacher
+        deleteInstruction(id: ID!): InstructionResponse! @authenticatedAsTeacher
         "Teacher: mark projects the student has done before (e.g. in the old OSSI) done, without a return. The note is the teacher's comment (default: Tehty vanhassa OSSIssa.); the projects' osaamiset are acknowledged unless acknowledgeCompetences is false."
         markStudentProjectsDone(studentId: ID!, projectIds: [ID!]!, note: String, acknowledgeCompetences: Boolean): MarkProjectsDoneResponse! @authenticatedAsTeacher
 
