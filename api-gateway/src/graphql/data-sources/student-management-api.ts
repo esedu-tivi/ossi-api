@@ -842,6 +842,38 @@ class StudentManagementAPI extends RESTDataSource {
         return this.delete(this.baseURL + `/advising/students/${encodeURIComponent(studentId)}/hoks-discussions/${encodeURIComponent(discussionId)}`)
     }
 
+    async getStudySchedule(studentId: string) {
+        return this.get(this.baseURL + `/study-schedules/students/${encodeURIComponent(studentId)}`)
+    }
+
+    async saveStudySchedule(studentId: string, schedule: object) {
+        return this.put(this.baseURL + `/study-schedules/students/${encodeURIComponent(studentId)}`, { body: schedule })
+    }
+
+    async removeStudySchedule(studentId: string) {
+        return this.delete(this.baseURL + `/study-schedules/students/${encodeURIComponent(studentId)}`)
+    }
+
+    async logStudyCertificate(studentId: string) {
+        return this.post(this.baseURL + `/study-schedules/students/${encodeURIComponent(studentId)}/certificate`)
+    }
+
+    async getSchoolHolidays() {
+        return this.get(this.baseURL + `/school-holidays`)
+    }
+
+    async addSchoolHolidays(holidays: object[]) {
+        return this.post(this.baseURL + `/school-holidays`, { body: { holidays } })
+    }
+
+    async updateSchoolHoliday(id: string, holiday: object) {
+        return this.put(this.baseURL + `/school-holidays/${encodeURIComponent(id)}`, { body: holiday })
+    }
+
+    async removeSchoolHoliday(id: string) {
+        return this.delete(this.baseURL + `/school-holidays/${encodeURIComponent(id)}`)
+    }
+
     async getInstructions() {
         return this.get(this.baseURL + `/instructions`)
     }

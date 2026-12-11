@@ -269,6 +269,31 @@ Each alert is an OSSI notification (`AdvisorAlertNotification`) at once, and onc
 `ADVISOR_DIGEST_HOUR` (Finnish time, default 8) each advisor gets one email of the alerts
 since the previous one (with `PUBLIC_URL` links). Without SMTP no email is sent.
 
+#### Etenemissuunnitelma and opiskelutodistus
+
+A student can have one etenemissuunnitelma (`study_schedules`, `handlers/study-schedule-router.ts`;
+gateway `studySchedule`, `saveStudySchedule`, `removeStudySchedule`). Any approved staff member
+saves or removes it (`PUT`/`DELETE /study-schedules/students/:id`); the student reads only their own
+(`GET`). It keeps the title, the first school day (`start_date`), when the studies began
+(`studies_start_date`, for the opiskelutodistus), the notes and two JSON lists:
+
+- `rows`, in order: `{ key, kind: PROJECT | DEMO | OTHER, projectId, unitId, theme, label, days, note }`,
+  `days` being school days (0–365). A row of a project removed since keeps its label without `projectId`.
+- `breaks`: the student's own breaks `{ key, label, start, end }` (`YYYY-MM-DD`), e.g. internships.
+
+The school's holidays and other days without teaching are shared by every plan (`school_holidays`,
+`handlers/school-holidays-router.ts`; gateway `schoolHolidays`, `addSchoolHolidays`,
+`updateSchoolHoliday`, `removeSchoolHoliday`): admins set them in Ylläpito → Lomat (`POST`, `PUT`,
+`DELETE /school-holidays`), every logged-in teacher and student reads them (`GET`). A change moves
+every plan's dates, as the plans keep only their rows. A holiday is at most 120 days.
+
+The dates are not stored: the front computes them (`src/lib/study-schedule.ts`), skipping weekends,
+Finnish public holidays (computed, not stored), the school's holidays and the student's own breaks,
+and makes the PDFs in the browser. A plan reaching a school year without holidays tells so. The front makes the
+opiskelutodistus from the HOKS and the plan without saving it; `POST /study-schedules/students/:id/certificate`
+(gateway `logStudyCertificate`) only logs who made one. Activity: `STUDY_SCHEDULE_CREATE`,
+`STUDY_SCHEDULE_UPDATE`, `STUDY_SCHEDULE_REMOVE`, `STUDY_CERTIFICATE_PRINT`.
+
 #### Images
 
 Images in the rich text of themes and projects are stored in Postgres (`images`: the bytes,

@@ -2,7 +2,7 @@
 // every request, so a change takes effect at once. Students, job supervisors and requests
 // from inside the system (no token) are not affected: their own checks apply.
 //
-//   ADMIN      everything, also the curriculum (projects, themes, qualifications) and roles
+//   ADMIN      everything, also the curriculum (projects, themes, qualifications), roles and holidays
 //   TEACHER    follows students, reviews projects, workplaces and internships
 //   COUNSELOR  (opo) follows all students, edits HOKS and acknowledges osaamiset
 //   PENDING    waits for an admin's approval: only their own profile
@@ -42,6 +42,10 @@ export const TEACHER_ROLE_RULES: Rule[] = [
     { methods: WRITE, path: /^\/students\/\d+\/(qualification_title|assigned_qualification_units)(\/|$)/, roles: ALL },
     // A student's vastuuohjaaja, absence limit and HOKS discussions, as the HOKS.
     { methods: WRITE, path: /^\/advising\//, roles: ALL },
+    // A student's etenemissuunnitelma, as the HOKS.
+    { methods: WRITE, path: /^\/study-schedules\//, roles: ALL },
+    // The school's holidays, used in every plan.
+    { methods: WRITE, path: /^\/school-holidays(\/|$)/, roles: ADMIN },
     // The student's worktime reminder, and the teacher's own follow settings.
     { methods: WRITE, path: /^\/worktime\/students\/\d+\/reminder-days$/, roles: ALL },
     { methods: WRITE, path: /^\/teachers\//, roles: ALL },
