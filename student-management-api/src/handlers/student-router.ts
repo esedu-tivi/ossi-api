@@ -1,5 +1,6 @@
 import { teamMateIds } from "../utils/project-teams.js";
 import { testAccess } from "../utils/test-access.js";
+import { addSchoolDays, dayToDate, helsinkiDay, schoolHolidays } from "../utils/school-days.js";
 import { acknowledgeProjectCompetences } from "../utils/project-competences.js";
 import express, { type Request } from "express";
 import jwt, { type JwtPayload } from "jsonwebtoken";
@@ -515,6 +516,10 @@ router.post("/assignProjectToStudent", async (req: RequestWithAssignProjectToStu
             if (project.type === "TEST" && !(await testAccess(parsedStudentId, parsedProjectId)).open) {
                 throw new HttpError(403, "Testi ei ole vielä auki: tee ensin teeman muut projektit.")
             }
+            // A näyttö opens when the unit's other projects are accepted or a teacher opens it.
+            if (project.type === "DEMO" && !(await testAccess(parsedStudentId, parsedProjectId)).open) {
+                throw new HttpError(403, "Näyttö ei ole vielä auki: tee ensin tutkinnon osan muut projektit.")
+            }
 
             const alreadyAssignedProject = await transaction.assignedProjectsForStudent.findFirst({
                 where: {
@@ -527,10 +532,16 @@ router.post("/assignProjectToStudent", async (req: RequestWithAssignProjectToStu
                 throw new HttpError(403, `Already assigned project ${parsedProjectId} to student ${studentId}`)
             }
 
+            // A näyttö gets its deadline at the start: its duration in school days, which a teacher can move.
+            const deadlineDate = project.type === "DEMO" && (project.duration ?? 0) > 0
+                ? dayToDate(addSchoolDays(helsinkiDay(), project.duration!, await schoolHolidays()))
+                : undefined
+
             const assignedProject = await transaction.assignedProjectsForStudent.create({
                 data: {
                     studentId: parsedStudentId,
-                    projectId: parsedProjectId
+                    projectId: parsedProjectId,
+                    deadlineDate,
                 }
             })
             await transaction.student.update({

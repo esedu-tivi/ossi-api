@@ -874,6 +874,14 @@ class StudentManagementAPI extends RESTDataSource {
         return this.delete(this.baseURL + `/school-holidays/${encodeURIComponent(id)}`)
     }
 
+    async getDemos(done?: boolean) {
+        return this.get(this.baseURL + `/demos`, { params: done ? { done: "1" } : {} })
+    }
+
+    async setDemoDeadline(studentId: string, projectId: string, deadline: string | null) {
+        return this.put(this.baseURL + `/demos/students/${encodeURIComponent(studentId)}/projects/${encodeURIComponent(projectId)}/deadline`, { body: { deadline } })
+    }
+
     async getInstructions() {
         return this.get(this.baseURL + `/instructions`)
     }

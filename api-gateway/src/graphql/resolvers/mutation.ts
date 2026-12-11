@@ -336,6 +336,9 @@ const removeStudySchedule = async (_, args: { studentId: string }, context) =>
 const logStudyCertificate = async (_, args: { studentId: string }, context) =>
     context.dataSources.studentManagementAPI.logStudyCertificate(args.studentId);
 
+const setDemoDeadline = async (_, args: { studentId: string; projectId: string; deadline?: string | null }, context) =>
+    context.dataSources.studentManagementAPI.setDemoDeadline(args.studentId, args.projectId, args.deadline ?? null);
+
 const addSchoolHolidays = async (_, args: { holidays: object[] }, context) =>
     context.dataSources.studentManagementAPI.addSchoolHolidays(args.holidays);
 
@@ -371,6 +374,7 @@ export const Mutation = {
     removeStudySchedule,
     logStudyCertificate,
     addSchoolHolidays,
+    setDemoDeadline,
     updateSchoolHoliday,
     removeSchoolHoliday,
     login,

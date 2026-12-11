@@ -67,6 +67,7 @@ Registered route groups (`student-management-api/src/app.ts`):
 - `/workplace`
 - `/internship`
 - `/jobSupervisor`
+- `/demos`
 
 Implementation files:
 
@@ -264,6 +265,8 @@ Every hour (`utils/advisor.ts`) the advisor is told (`advisor_alerts`):
   known. Once per absence; a login starts a new one.
 - HOKS_DUE: no HOKS discussion in 180 days (from the latest, or from setting the advisor),
   repeated every 30 days until one is recorded.
+- DEMO_DEADLINE: a näyttö the student is doing or fixing has its deadline in 7 days or less
+  (`project_id`, `deadline`). Once per deadline; a moved deadline is told again.
 
 Each alert is an OSSI notification (`AdvisorAlertNotification`) at once, and once a day at
 `ADVISOR_DIGEST_HOUR` (Finnish time, default 8) each advisor gets one email of the alerts
@@ -293,6 +296,25 @@ and makes the PDFs in the browser. A plan reaching a school year without holiday
 opiskelutodistus from the HOKS and the plan without saving it; `POST /study-schedules/students/:id/certificate`
 (gateway `logStudyCertificate`) only logs who made one. Activity: `STUDY_SCHEDULE_CREATE`,
 `STUDY_SCHEDULE_UPDATE`, `STUDY_SCHEDULE_REMOVE`, `STUDY_CERTIFICATE_PRINT`.
+
+#### Näytöt
+
+A qualification unit's näyttö is a project of type `DEMO`. Anyone can read it, but a student starts it
+(`POST /students/assignProjectToStudent`, otherwise 403) only when it is open (`utils/test-access.ts`,
+as the TEST projects; gateway `testAccess`, `QualificationProject.testAccess`):
+
+- UNIT_DONE: the student's projects in all the unit's themes are accepted, tests included, näytöt not;
+- UNIT_ACKNOWLEDGED: the whole unit is acknowledged (`student_qualification_unit_completions`);
+- COMPETENCES: the osaamiset of those projects are acknowledged;
+- TEACHER: a teacher opened it for the student or the group (`/qualification/projects/:id/unlocks`).
+
+At the start its deadline (`assigned_projects_for_students.deadline_date`) is set its `duration` in
+school days ahead (`utils/school-days.ts`: weekdays without Finnish public holidays and the school's
+holidays; the start day counts). Staff list the näytöt at work, to fix and waiting for review with
+`GET /demos` (`?done=1` also those accepted in the last 90 days; gateway `demos`), with the student's
+group and vastuuohjaaja. A teacher or an admin moves or clears the deadline
+(`PUT /demos/students/:studentId/projects/:projectId/deadline { deadline }`, gateway `setDemoDeadline`;
+activity `DEMO_DEADLINE_CHANGE`). The vastuuohjaaja is told of a near deadline (DEMO_DEADLINE above).
 
 #### Images
 
