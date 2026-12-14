@@ -33,6 +33,7 @@ import { InstructionsRouter } from './handlers/instructions-router.js';
 import { StudyScheduleRouter } from './handlers/study-schedule-router.js';
 import { SchoolHolidaysRouter } from './handlers/school-holidays-router.js';
 import { DemosRouter } from './handlers/demos-router.js';
+import { ProjectWorkRouter } from './handlers/project-work-router.js';
 
 const app = express();
 
@@ -60,6 +61,7 @@ app.use("/instructions", InstructionsRouter);
 app.use("/study-schedules", StudyScheduleRouter);
 app.use("/school-holidays", SchoolHolidaysRouter);
 app.use("/demos", DemosRouter);
+app.use("/project-work", ProjectWorkRouter);
 app.use("/qualification/projects/tags", ProjectTagsRouter)
 app.use("/qualification/projects", QuizRouter);
 app.use("/qualification/projects", ExternalManageRouter);

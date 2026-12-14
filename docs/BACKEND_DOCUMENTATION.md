@@ -68,6 +68,7 @@ Registered route groups (`student-management-api/src/app.ts`):
 - `/internship`
 - `/jobSupervisor`
 - `/demos`
+- `/project-work`
 
 Implementation files:
 
@@ -296,6 +297,15 @@ and makes the PDFs in the browser. A plan reaching a school year without holiday
 opiskelutodistus from the HOKS and the plan without saving it; `POST /study-schedules/students/:id/certificate`
 (gateway `logStudyCertificate`) only logs who made one. Activity: `STUDY_SCHEDULE_CREATE`,
 `STUDY_SCHEDULE_UPDATE`, `STUDY_SCHEDULE_REMOVE`, `STUDY_CERTIFICATE_PRINT`.
+
+#### Projects at work
+
+Staff see the projects the students are doing (`GET /project-work`, `handlers/project-work-router.ts`;
+gateway `projectWork`): every non-archived student's projects at work, to fix or waiting for review
+(not accepted), with the student's group, the start, the teacher's deadline (`deadline_date`), the
+project's duration and, for a group work, the team and all its members. `?groupId=` limits to a
+group's students, `?projectId=` to one project. The front tells which are late as on the student's
+board: the deadline, or else the duration in school days from the start.
 
 #### Näytöt
 
