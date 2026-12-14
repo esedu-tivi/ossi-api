@@ -21,4 +21,16 @@ router.post("/results", express.json({ limit: "64kb" }), async (req, res) => {
     }
 });
 
+// OSSI's public keys for checking the launch tokens of external services (JWKS). Public, cached
+// for an hour: a service may fetch them instead of keeping the key in its settings.
+router.get("/jwks.json", async (_req, res) => {
+    try {
+        const response = await fetch(`${process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL}/external-services/jwks`);
+        if (!response.ok) throw new Error(String(response.status));
+        res.set("Cache-Control", "public, max-age=3600").json(await response.json());
+    } catch {
+        res.status(502).json({ keys: [], message: "OSSI ei vastaa juuri nyt. Yritä myöhemmin uudelleen." });
+    }
+});
+
 export default router;

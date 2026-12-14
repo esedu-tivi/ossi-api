@@ -24,6 +24,11 @@ const devLogin = async (parent, args, context, info) => {
     return response.data;
 }
 
+const launchExternalService = async (_, args, context) => await context.dataSources.studentManagementAPI.launchExternalService(args.slug);
+const addExternalService = async (_, args, context) => await context.dataSources.studentManagementAPI.addExternalService(args.service);
+const updateExternalService = async (_, args, context) => await context.dataSources.studentManagementAPI.updateExternalService(args.id, args.service);
+const removeExternalService = async (_, args, context) => await context.dataSources.studentManagementAPI.removeExternalService(args.id);
+
 const setStudentQualificationCompletion = async (parent, args, context) =>
     await context.dataSources.studentManagementAPI.setStudentQualificationCompletion(args.studentId, args.qualificationCompletion);
 
@@ -384,6 +389,10 @@ export const Mutation = {
     devLogin,
     setStudentQualificationTitle,
     setStudentQualificationCompletion,
+    launchExternalService,
+    addExternalService,
+    updateExternalService,
+    removeExternalService,
     assignQualificationUnitToStudent,
     unassignQualificationUnitFromStudent,
     requestMagicLink,

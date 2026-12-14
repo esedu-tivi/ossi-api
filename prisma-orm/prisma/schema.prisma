@@ -409,6 +409,7 @@ model User {
   instructionsUpdated     Instruction[]                     @relation("InstructionUpdater")
   studySchedulesUpdated   StudySchedule[]                   @relation("StudyScheduleUpdater")
   schoolHolidaysUpdated   SchoolHoliday[]                   @relation("SchoolHolidayUpdater")
+  externalServicesUpdated ExternalService[]                 @relation("ExternalServiceUpdater")
 
   @@map("users")
 }
@@ -948,4 +949,41 @@ model SchoolHoliday {
 
   @@index([startDate])
   @@map("school_holidays")
+}
+
+/// An external service (e.g. the TVP-simulaattori) that users open from OSSI's menu, signed in by
+/// a launch token: a JWT signed with OSSI's signing key (SigningKey, ES256), audience = slug. Admins
+/// add them in Ylläpito > Ulkoiset palvelut; the service checks the token with OSSI's public key.
+model ExternalService {
+  id          Int      @id @default(autoincrement())
+  /// The token's audience (aud) and the /launch/<slug> address, e.g. tvp-simulaattori.
+  slug        String   @unique @db.VarChar(60)
+  name        String   @db.VarChar(100)
+  description String?  @db.VarChar(300)
+  /// The service's address; {token} is replaced with the launch token.
+  launchUrl   String   @map("launch_url") @db.VarChar(500)
+  forStudents Boolean  @default(true) @map("for_students")
+  forStaff    Boolean  @default(true) @map("for_staff")
+  /// A menu icon by name (the front's list).
+  icon        String   @default("globe") @db.VarChar(30)
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedById Int?     @map("updated_by_id")
+  updatedBy   User?    @relation("ExternalServiceUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("external_services")
+}
+
+/// OSSI's key for signing the launch tokens of external services, made on first use. The public
+/// half is published as JWKS (/api/external/jwks.json) and in the services' setup instructions.
+model SigningKey {
+  /// The key id (kid) in the tokens' header.
+  kid        String   @id @db.VarChar(40)
+  /// PKCS#8 PEM; never leaves the student management API.
+  privateKey String   @map("private_key")
+  publicJwk  Json     @map("public_jwk")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("signing_keys")
 }

@@ -2086,6 +2086,80 @@ const newLocal = `#graphql
         lastName: String
     }
 
+    "An external service (e.g. the TVP-simulaattori) opened from OSSI's menu with a launch token."
+    type ExternalService {
+        id: ID!
+        "The token's audience (aud) and the /launch/<slug> address."
+        slug: String!
+        name: String!
+        description: String
+        "Admins only: the address with {token} for the launch token."
+        launchUrl: String
+        forStudents: Boolean
+        forStaff: Boolean
+        icon: String!
+        enabled: Boolean
+        updatedAt: DateTime
+        updatedBy: ExternalServiceUpdater
+    }
+
+    type ExternalServiceUpdater {
+        id: ID!
+        firstName: String
+        lastName: String
+    }
+
+    input ExternalServiceInput {
+        slug: String!
+        name: String!
+        description: String
+        launchUrl: String!
+        forStudents: Boolean!
+        forStaff: Boolean!
+        icon: String!
+        enabled: Boolean!
+    }
+
+    type ExternalServicesResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        services: [ExternalService!]
+    }
+
+    type ExternalServiceResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        service: ExternalService
+    }
+
+    "What a service needs for checking OSSI's launch tokens."
+    type ExternalServiceSetup {
+        issuer: String!
+        algorithm: String!
+        jwksUrl: String!
+        ossiUrl: String!
+        publicKeyPem: String!
+        "The public key as one line of JSON (JWK)."
+        publicJwk: String!
+    }
+
+    type ExternalServiceSetupResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        setup: ExternalServiceSetup
+    }
+
+    "The service's address with a one-minute, single-use launch token."
+    type ExternalServiceLaunchResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        url: String
+    }
+
     type ProjectWorkResponse {
         success: Boolean!
         status: Int!
@@ -2342,6 +2416,12 @@ const newLocal = `#graphql
         demos(done: Boolean): DemosResponse! @authenticatedAsTeacher
         "The projects the students are doing; only a group's students or one project when given."
         projectWork(groupId: ID, projectId: ID): ProjectWorkResponse! @authenticatedAsTeacher
+        "The user's menu: the enabled external services for their role."
+        externalServices: ExternalServicesResponse! @authenticated
+        "Admins: every external service."
+        allExternalServices: ExternalServicesResponse! @authenticatedAsTeacher
+        "Admins: what a service needs for checking OSSI's launch tokens."
+        externalServiceSetup: ExternalServiceSetupResponse! @authenticatedAsTeacher
         "The students whose vastuuohjaaja the teacher is."
         myAdvisees: AdviseesResponse! @authenticatedAsTeacher
         "Ohjeet the user may see: students those for all; by category and title."
@@ -2441,6 +2521,12 @@ const newLocal = `#graphql
     }
 
     type Mutation {
+        "A launch link that signs the user in to an external service."
+        launchExternalService(slug: String!): ExternalServiceLaunchResponse! @authenticated
+        "Admins: add, change or remove an external service."
+        addExternalService(service: ExternalServiceInput!): ExternalServiceResponse! @authenticatedAsTeacher
+        updateExternalService(id: ID!, service: ExternalServiceInput!): ExternalServiceResponse! @authenticatedAsTeacher
+        removeExternalService(id: ID!): ExternalServiceResponse! @authenticatedAsTeacher
         "The user's own profile: the fields given are saved."
         updateProfile(profile: UserProfileInput!): UserProfileResponse! @authenticated
         "Sets a student's vastuuohjaaja (an approved staff member); null removes."
