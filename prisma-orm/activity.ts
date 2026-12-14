@@ -35,6 +35,10 @@ export const ACTIVITY_ACTIONS = [
     "HOKS_UNIT_ADD",
     "HOKS_UNIT_REMOVE",
     "HOKS_COMPLETION_CHANGE",
+    // External services (Ylläpito > Ulkoiset palvelut)
+    "EXTERNAL_SERVICE_ADD",
+    "EXTERNAL_SERVICE_UPDATE",
+    "EXTERNAL_SERVICE_REMOVE",
     "ADVISOR_SET",
     "ADVISOR_INACTIVITY_DAYS",
     "HOKS_DISCUSSION_ADD",
