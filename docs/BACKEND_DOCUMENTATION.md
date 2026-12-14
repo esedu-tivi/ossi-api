@@ -69,6 +69,7 @@ Registered route groups (`student-management-api/src/app.ts`):
 - `/jobSupervisor`
 - `/demos`
 - `/project-work`
+- `/external-services`
 
 Implementation files:
 
@@ -521,3 +522,21 @@ export APPLY_NGINX_CONF=1
 
 - `student-management-api` initializes qualification data from ePeruste if DB is empty (`student-management-api/src/index.ts`).
 - In test profile, migrations use `DATABASE_URL_TEST` via `docker-compose.test.yml`.
+
+## External services
+
+Admins add services that users open from OSSI's menu (Ylläpito > Ulkoiset palvelut,
+`handlers/external-services-router.ts`), e.g. the TVP-simulaattori, without code changes. A service
+has a slug (the token's audience and the front's `/launch/<slug>` address), a name, an address with
+`{token}`, who sees it (students, staff) and a menu icon. Opening one (`POST
+/external-services/:slug/launch`) gives the address with a launch token: a JWT signed with OSSI's
+key (ES256, `utils/signing-key.ts`), living 60 seconds, with a `jti` for the service to accept it
+once. Claims: `iss: "ossi"`, `aud` = slug, `sub` = the OSSI user id, `name`, `role` (`teacher` for
+staff, `student`) and a student's `group`. Job supervisors and archived users get no services.
+
+The signing key is made on first use and kept in `signing_keys`; only the public half leaves the
+service: as JWKS at `/api/external/jwks.json` (gateway `controllers/external.ts`, public through
+Nginx's `/api/external/`) and in each service's setup instructions in the admin page (the key as JWK
+and PEM, the token's claims and example code for Node.js and Python). A service needs no secret. A
+database backup holds the private key; if it leaks, delete the row: a new key is made on the next
+launch, and the services take the new public key.

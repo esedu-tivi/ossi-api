@@ -885,6 +885,34 @@ class StudentManagementAPI extends RESTDataSource {
         return this.get(this.baseURL + `/project-work`, { params: { ...(groupId ? { groupId } : {}), ...(projectId ? { projectId } : {}) } })
     }
 
+    async getExternalServices() {
+        return this.get(this.baseURL + `/external-services`)
+    }
+
+    async getAllExternalServices() {
+        return this.get(this.baseURL + `/external-services/all`)
+    }
+
+    async getExternalServiceSetup() {
+        return this.get(this.baseURL + `/external-services/setup`)
+    }
+
+    async launchExternalService(slug: string) {
+        return this.post(this.baseURL + `/external-services/${encodeURIComponent(slug)}/launch`)
+    }
+
+    async addExternalService(service) {
+        return this.post(this.baseURL + `/external-services`, { body: service })
+    }
+
+    async updateExternalService(id, service) {
+        return this.put(this.baseURL + `/external-services/${encodeURIComponent(id)}`, { body: service })
+    }
+
+    async removeExternalService(id) {
+        return this.delete(this.baseURL + `/external-services/${encodeURIComponent(id)}`)
+    }
+
     async getDemos(done?: boolean) {
         return this.get(this.baseURL + `/demos`, { params: done ? { done: "1" } : {} })
     }
