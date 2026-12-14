@@ -2482,6 +2482,8 @@ const newLocal = `#graphql
 
         "Teacher: set the tutkintonimike of a full-qualification student; its mandatory units replace the previous title's."
         setStudentQualificationTitle(studentId: ID!, qualificationTitleId: ID!): UpdateStudyPlanResponse! @authenticatedAsTeacher
+        "Teacher: whole qualification or only some units; to the whole one its mandatory units are added, a partial one has no tutkintonimike."
+        setStudentQualificationCompletion(studentId: ID!, qualificationCompletion: QualificationCompletion!): UpdateStudyPlanResponse! @authenticatedAsTeacher
         "Teacher: add a unit of the student's peruste to the student."
         assignQualificationUnitToStudent(studentId: ID!, qualificationUnitId: ID!): UpdateStudyPlanResponse! @authenticatedAsTeacher
         "Teacher: remove a unit from the student. Mandatory units of a full-qualification student cannot be removed."

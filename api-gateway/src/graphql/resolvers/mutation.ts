@@ -24,6 +24,9 @@ const devLogin = async (parent, args, context, info) => {
     return response.data;
 }
 
+const setStudentQualificationCompletion = async (parent, args, context) =>
+    await context.dataSources.studentManagementAPI.setStudentQualificationCompletion(args.studentId, args.qualificationCompletion);
+
 const setStudentQualificationTitle = async (parent, args, context, info) => {
     return await context.dataSources.studentManagementAPI.setStudentQualificationTitle(args.studentId, args.qualificationTitleId);
 }
@@ -380,6 +383,7 @@ export const Mutation = {
     login,
     devLogin,
     setStudentQualificationTitle,
+    setStudentQualificationCompletion,
     assignQualificationUnitToStudent,
     unassignQualificationUnitFromStudent,
     requestMagicLink,

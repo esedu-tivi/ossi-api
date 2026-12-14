@@ -404,6 +404,66 @@ router.post("/:id/qualification_title", parseId, async (req: RequestWithId, res,
     }
 })
 
+// Changes how the student completes the qualification: the whole qualification
+// (FULL_COMPLETION) or only some units (PARTIAL_COMPLETION). The student's units stay; to the
+// whole qualification its mandatory units are added, and a partial one has no tutkintonimike.
+// Staff only.
+router.post("/:id/qualification_completion", parseId, async (req: RequestWithId, res, next) => {
+    try {
+        if (getRequester(req)?.type !== "TEACHER") {
+            throw new HttpError(403, "Only staff can change how a student completes the qualification.")
+        }
+
+        const qualificationCompletion = req.body?.qualificationCompletion
+
+        if (qualificationCompletion !== "FULL_COMPLETION" && qualificationCompletion !== "PARTIAL_COMPLETION") {
+            throw new HttpError(400, "qualificationCompletion must be FULL_COMPLETION or PARTIAL_COMPLETION")
+        }
+
+        const previous = await prisma.$transaction(async (transaction) => {
+            const student = await getStudentWithQualification(transaction, req.id)
+
+            if (student.qualificationCompletion === qualificationCompletion) {
+                return null
+            }
+
+            if (qualificationCompletion === "FULL_COMPLETION") {
+                const mandatory = await getQualificationMandatoryUnitIds(transaction, student.qualificationId)
+                await transaction.assignedQualificationUnitsForStudent.createMany({
+                    data: mandatory.map(unitId => ({ studentId: req.id, qualificationUnitId: unitId })),
+                    skipDuplicates: true
+                })
+            }
+
+            await transaction.student.update({
+                where: { userId: req.id },
+                data: {
+                    qualificationCompletion,
+                    ...(qualificationCompletion === "PARTIAL_COMPLETION" ? { qualificationTitleId: null } : {})
+                }
+            })
+
+            return student.qualificationCompletion
+        })
+
+        if (previous !== null) {
+            await logActivity({
+                action: "HOKS_COMPLETION_CHANGE",
+                userId: getRequester(req)?.id,
+                subjectUserId: req.id,
+                details: { from: previous, to: qualificationCompletion }
+            })
+        }
+
+        res.json({
+            status: 200,
+            success: true,
+        })
+    } catch (error) {
+        next(error)
+    }
+})
+
 // Adds one unit of the student's own peruste to the student.
 router.post("/:id/assigned_qualification_units", parseId, async (req: RequestWithId, res, next) => {
     try {

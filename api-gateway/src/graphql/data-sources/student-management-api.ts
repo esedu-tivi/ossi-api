@@ -50,6 +50,13 @@ class StudentManagementAPI extends RESTDataSource {
         );
     }
 
+    async setStudentQualificationCompletion(studentId, qualificationCompletion) {
+        return this.post(
+            process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/students/${studentId}/qualification_completion`,
+            { body: { qualificationCompletion } }
+        );
+    }
+
     async assignQualificationUnitToStudent(studentId, qualificationUnitId) {
         return this.post(
             process.env.INTERNAL_STUDENT_MANAGEMENT_API_URL + `/students/${studentId}/assigned_qualification_units`,
