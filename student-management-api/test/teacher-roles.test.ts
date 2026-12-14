@@ -34,6 +34,7 @@ describe('rolesFor', () => {
     assert.deepStrictEqual(rolesFor('PUT', '/students/updateStudentProject'), ['ADMIN', 'TEACHER']);
     assert.deepStrictEqual(rolesFor('POST', '/workplace'), ['ADMIN', 'TEACHER']);
     assert.deepStrictEqual(rolesFor('POST', '/students/5/qualification_title'), ['ADMIN', 'TEACHER', 'COUNSELOR']);
+    assert.deepStrictEqual(rolesFor('POST', '/students/5/qualification_completion'), ['ADMIN', 'TEACHER', 'COUNSELOR']);
     assert.deepStrictEqual(rolesFor('DELETE', '/students/5/assigned_qualification_units/7'), ['ADMIN', 'TEACHER', 'COUNSELOR']);
     assert.deepStrictEqual(rolesFor('GET', '/students'), ['ADMIN', 'TEACHER', 'COUNSELOR']);
     assert.deepStrictEqual(rolesFor('GET', '/staff'), ['ADMIN']);

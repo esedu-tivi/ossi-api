@@ -39,7 +39,7 @@ export const TEACHER_ROLE_RULES: Rule[] = [
     // Acknowledging osaamiset and whole units (#61), also by counselors.
     { methods: WRITE, path: /^\/competences\//, roles: ALL },
     // HOKS: the student's qualification title and units.
-    { methods: WRITE, path: /^\/students\/\d+\/(qualification_title|assigned_qualification_units)(\/|$)/, roles: ALL },
+    { methods: WRITE, path: /^\/students\/\d+\/(qualification_title|qualification_completion|assigned_qualification_units)(\/|$)/, roles: ALL },
     // A student's vastuuohjaaja, absence limit and HOKS discussions, as the HOKS.
     { methods: WRITE, path: /^\/advising\//, roles: ALL },
     // A student's etenemissuunnitelma, as the HOKS.
