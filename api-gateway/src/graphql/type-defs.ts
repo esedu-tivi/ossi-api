@@ -2055,6 +2055,44 @@ const newLocal = `#graphql
         holidays: [SchoolHoliday!]
     }
 
+    "A student's project at work, to fix or waiting for review, for the teachers' list."
+    type ProjectWork {
+        studentId: ID!
+        firstName: String
+        lastName: String
+        groupId: ID
+        groupName: String
+        projectId: ID!
+        projectName: String
+        projectType: ProjectType
+        "School days."
+        duration: Int
+        status: String!
+        startDate: DateTime
+        deadlineDate: DateTime
+        returnedAt: DateTime
+        "A group work's team."
+        team: ProjectWorkTeam
+    }
+
+    type ProjectWorkTeam {
+        id: ID!
+        members: [ProjectWorkTeamMember!]!
+    }
+
+    type ProjectWorkTeamMember {
+        studentId: ID!
+        firstName: String
+        lastName: String
+    }
+
+    type ProjectWorkResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        work: [ProjectWork!]
+    }
+
     "A student's näyttö (project of type DEMO) for the teachers' list."
     type Demo {
         studentId: ID!
@@ -2302,6 +2340,8 @@ const newLocal = `#graphql
         schoolHolidays: SchoolHolidaysResponse! @authenticated
         "Näytöt at work; done also those accepted in the last 90 days."
         demos(done: Boolean): DemosResponse! @authenticatedAsTeacher
+        "The projects the students are doing; only a group's students or one project when given."
+        projectWork(groupId: ID, projectId: ID): ProjectWorkResponse! @authenticatedAsTeacher
         "The students whose vastuuohjaaja the teacher is."
         myAdvisees: AdviseesResponse! @authenticatedAsTeacher
         "Ohjeet the user may see: students those for all; by category and title."
