@@ -95,31 +95,52 @@ httpServer.listen(PORT, () => {
     console.log(`Server is running at http://localhost:${PORT}/graphql`);
 });
 
+// Keep sends and deletion for the same conversation in order.
+const pending = new Map<string, Promise<void>>();
+
+async function inOrder(key: string, action: () => Promise<void>) {
+  const previous = pending.get(key) ?? Promise.resolve();
+  const current = previous.then(action, action);
+  pending.set(key, current);
+  try {
+    await current;
+  } finally {
+    if (pending.get(key) === current) pending.delete(key);
+  }
+}
+
 subscriber.subscribe('new_message', async (message) => {
   try {
     const { conversationId, content, sender } = JSON.parse(message);
-    
-    const newMessage = await Message.create({
-      conversationId,
-      content,
-      sender: sender.email,
-      readBy: [sender.email],
-      createdAt: new Date()
+    if (!mongoose.isObjectIdOrHexString(conversationId) || typeof sender?.email !== 'string') return;
+
+    await inOrder(conversationId.toLowerCase(), async () => {
+      const room = { _id: conversationId, participants: sender.email };
+      if (!await Conversation.exists(room)) return;
+
+      const newMessage = await Message.create({
+        conversationId,
+        content,
+        sender: sender.email,
+        readBy: [sender.email],
+        createdAt: new Date()
+      });
+
+      const updated = await Conversation.updateOne(room, { lastMessage: newMessage._id });
+      if (!updated.matchedCount) {
+        await Message.deleteOne({ _id: newMessage._id });
+        return;
+      }
+
+      await publisher.publish('message_received', JSON.stringify({
+        id: newMessage._id,
+        conversationId,
+        content,
+        sender,
+        readBy: [sender],
+        createdAt: newMessage.createdAt
+      }));
     });
-
-    await Conversation.findByIdAndUpdate(conversationId, {
-      lastMessage: newMessage._id
-    });
-
-    await publisher.publish('message_received', JSON.stringify({
-      id: newMessage._id,
-      conversationId,
-      content,
-      sender,
-      readBy: [sender],
-      createdAt: newMessage.createdAt
-    }));
-
   } catch (error) {
     console.error('Error processing message:', error);
   }
@@ -145,7 +166,12 @@ subscriber.subscribe('get_conversations', async (message) => {
       createdAt: conv.createdAt.toISOString()
     })));
 
-    await publisher.publish('conversations_response', JSON.stringify(mappedConversations));
+    // A missing participant would invalidate the entire GraphQL response.
+    const validConversations = mappedConversations.filter(conv =>
+      conv.participants.every(user => user !== null)
+    );
+
+    await publisher.publish('conversations_response', JSON.stringify(validConversations));
   } catch (error) {
     console.error('Error fetching conversations:', error);
     await publisher.publish('conversations_response', JSON.stringify([]));
@@ -181,24 +207,87 @@ subscriber.subscribe('get_messages', async (message) => {
 });
 
 subscriber.subscribe('create_conversation', async (message) => {
-    try {
-        const { participantIds, userEmail } = JSON.parse(message);
-
-        const conversation = await Conversation.create({
-            participants: [...participantIds, userEmail],
-            createdAt: new Date()
-        });
-
-        const mappedConversation = {
-            id: conversation._id.toString(),
-            participants: await Promise.all(conversation.participants.map(email => getUserFromDatabase(email))),
-            lastMessage: null,
-            createdAt: conversation.createdAt.toISOString()
-        };
-
-        await publisher.publish('conversation_created', JSON.stringify(mappedConversation));
-    } catch (error) {
-        console.error('Error creating conversation:', error);
-        throw error;
+  let reply = 'conversation_created';
+  try {
+    const { participantIds, userEmail, requestId } = JSON.parse(message);
+    if (requestId) reply += ':' + requestId;
+    if (!Array.isArray(participantIds) || !participantIds.length ||
+        typeof userEmail !== 'string' || participantIds.some(id => typeof id !== 'string')) {
+      await publisher.publish(reply, 'null');
+      return;
     }
-}); 
+
+    const emails = [...participantIds.map((id: string) => id.trim()), userEmail];
+    const unique = new Set(emails.map(email => email.toLowerCase()));
+    if (unique.has('') || unique.size !== emails.length) {
+      await publisher.publish(reply, 'null');
+      return;
+    }
+
+    const participants = await Promise.all(emails.map(getUserFromDatabase));
+    if (participants.some(user => !user || user.archived)) {
+      await publisher.publish(reply, 'null');
+      return;
+    }
+
+    // Reuse a direct conversation even when the other participant started it.
+    await inOrder('create:' + JSON.stringify([...emails].sort()), async () => {
+      const existing = emails.length === 2
+        ? await Conversation.findOne({ participants: { $all: emails, $size: 2 } })
+            .sort({ createdAt: -1 }).populate<{ lastMessage: MessageDocument | null }>('lastMessage')
+        : null;
+      const conversation = existing ?? await Conversation.create({ participants: emails });
+      const last = existing?.lastMessage;
+
+      await publisher.publish(reply, JSON.stringify({
+        id: conversation._id.toString(),
+        participants,
+        lastMessage: last ? {
+          id: last._id.toString(),
+          conversationId: conversation._id.toString(),
+          content: last.content,
+          sender: await getUserFromDatabase(last.sender),
+          readBy: await Promise.all(last.readBy.map(email => getUserFromDatabase(email))),
+          createdAt: last.createdAt.toISOString()
+        } : null,
+        createdAt: conversation.createdAt.toISOString()
+      }));
+    });
+  } catch (error) {
+    console.error('Error creating conversation:', error);
+    await publisher.publish(reply, 'null');
+  }
+});
+
+subscriber.subscribe('delete_conversation', async (message) => {
+  let reply: string | undefined;
+  try {
+    const { conversationId, userEmail, requestId } = JSON.parse(message);
+    if (typeof requestId !== 'string' || !requestId) return;
+    const responseChannel = 'delete_conversation_response:' + requestId;
+    reply = responseChannel;
+    if (process.env.NODE_ENV !== 'development' || typeof userEmail !== 'string' ||
+        !userEmail || !mongoose.isObjectIdOrHexString(conversationId)) {
+      await publisher.publish(responseChannel, 'false');
+      return;
+    }
+
+    await inOrder(conversationId.toLowerCase(), async () => {
+      const room = { _id: conversationId, participants: { $all: [userEmail], $size: 2 } };
+      if (!await Conversation.exists(room)) {
+        await publisher.publish(responseChannel, 'false');
+        return;
+      }
+
+      await Message.deleteMany({ conversationId });
+      const result = await Conversation.deleteOne(room);
+      if (result.deletedCount === 1) {
+        await publisher.publish('conversation_deleted', JSON.stringify({ conversationId }));
+      }
+      await publisher.publish(responseChannel, JSON.stringify(result.deletedCount === 1));
+    });
+  } catch (error) {
+    console.error('Error deleting conversation:', error);
+    if (reply) await publisher.publish(reply, 'false');
+  }
+});

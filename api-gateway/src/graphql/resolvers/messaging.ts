@@ -1,3 +1,7 @@
+import { randomUUID } from 'node:crypto';
+import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
+import { config } from '../../config.js';
 import axios from 'axios';
 import { publisher, subscriber } from '../../redis-client.js';
 import { PubSub } from 'graphql-subscriptions';
@@ -17,6 +21,54 @@ const initializeRedisSubscription = () => {
         redisSubscriptionInitialized = true;
     }
 };
+
+const conversations = new mongoose.mongo.MongoClient('mongodb://mongo:27017/messaging', {
+    serverSelectionTimeoutMS: 5000
+}).db().collection('conversations');
+
+// Each request listens on its own reply channel.
+async function requestConversation(channel: string, response: string, payload: object) {
+    const requestId = randomUUID();
+    const reply = response + ':' + requestId;
+    let onReply: (message: string) => void;
+    let timeout: ReturnType<typeof setTimeout>;
+
+    try {
+        return await new Promise<unknown>((resolve, reject) => {
+            onReply = message => {
+                try {
+                    resolve(JSON.parse(message));
+                } catch (error) {
+                    reject(error);
+                }
+            };
+            subscriber.subscribe(reply, onReply).then(() => {
+                timeout = setTimeout(() => reject(new Error('Conversation request timeout')), 5000);
+                return publisher.publish(channel, JSON.stringify({ ...payload, requestId }));
+            }).catch(reject);
+        });
+    } finally {
+        clearTimeout(timeout);
+        await subscriber.unsubscribe(reply, onReply);
+    }
+}
+
+let deletionSubscription: Promise<void> | undefined;
+
+function listenForDeletions() {
+    if (!deletionSubscription) {
+        deletionSubscription = subscriber.subscribe('conversation_deleted', message => {
+            const { conversationId } = JSON.parse(message);
+            messagingPubSub.publish(`CONVERSATION_DELETED.${conversationId}`, {
+                conversationDeleted: conversationId
+            });
+        }).catch(error => {
+            deletionSubscription = undefined;
+            throw error;
+        });
+    }
+    return deletionSubscription;
+}
 
 export const MessagingResolvers = {
     Query: {
@@ -118,32 +170,30 @@ export const MessagingResolvers = {
         },
     },
     Mutation: {
-        createConversation: async (_, { participantIds }, context) => {
-            try {
-                if (!context.user?.email) {
-                    throw new Error('User not authenticated');
-                }
+        createConversation: async (_, { participantIds }, context: ApolloContext) => {
+            if (!context.user?.email) throw new Error('User not authenticated');
 
-                await publisher.publish('create_conversation', JSON.stringify({
-                    participantIds,
-                    userEmail: context.user.email
-                }));
+            const conversation = await requestConversation('create_conversation', 'conversation_created', {
+                participantIds,
+                userEmail: context.user.email
+            });
+            if (!conversation) throw new Error('Unable to create conversation');
+            return conversation;
+        },
+        deleteConversation: async (_, { conversationId }, context: ApolloContext) => {
+            if (process.env.NODE_ENV !== 'development' || !context.user?.email ||
+                !mongoose.isObjectIdOrHexString(conversationId)) return false;
 
-                return new Promise((resolve, reject) => {
-                    const timeout = setTimeout(() => {
-                        reject(new Error('Create conversation timeout'));
-                    }, 5000);
+            // Verify the token before deleting, even in development.
+            const user = jwt.verify(context.token, config.JWT_SECRET_KEY);
+            if (typeof user === 'string' || user.email !== context.user.email ||
+                (user.type !== 'STUDENT' && user.type !== 'TEACHER')) return false;
 
-                    subscriber.subscribe('conversation_created', (message) => {
-                        clearTimeout(timeout);
-                        subscriber.unsubscribe('conversation_created');
-                        resolve(JSON.parse(message));
-                    });
-                });
-            } catch (error) {
-                console.error('Error creating conversation:', error);
-                throw error;
-            }
+            const deleted = await requestConversation('delete_conversation', 'delete_conversation_response', {
+                conversationId: conversationId.toLowerCase(),
+                userEmail: user.email
+            });
+            return deleted === true;
         },
         sendMessage: async (_, { conversationId, content }, context: ApolloContext) => {
             try {
@@ -151,26 +201,37 @@ export const MessagingResolvers = {
                     throw new Error('User not authenticated');
                 }
 
-                await publisher.publish('new_message', JSON.stringify({
-                    conversationId,
-                    content,
-                    sender: context.user
-                }));
+                const sender = context.user;
+                let onMessage: (message: string) => void;
+                let timeout: ReturnType<typeof setTimeout>;
 
-                return new Promise((resolve, reject) => {
-                    const timeout = setTimeout(() => {
-                        reject(new Error('Message sending timeout'));
-                    }, 5000);
+                try {
+                    return await new Promise((resolve, reject) => {
+                        onMessage = (message) => {
+                            const parsedMessage = JSON.parse(message);
+                            if (parsedMessage.conversationId === conversationId &&
+                                parsedMessage.sender?.email === sender.email &&
+                                parsedMessage.content === content) {
+                                resolve(parsedMessage);
+                            }
+                        };
 
-                    subscriber.subscribe('message_received', (message) => {
-                        const parsedMessage = JSON.parse(message);
-                        if (parsedMessage.conversationId === conversationId) {
-                            clearTimeout(timeout);
-                            subscriber.unsubscribe('message_received');
-                            resolve(parsedMessage);
-                        }
+                        subscriber.subscribe('message_received', onMessage).then(() => {
+                            timeout = setTimeout(() => {
+                                reject(new Error('Message sending timeout'));
+                            }, 5000);
+
+                            return publisher.publish('new_message', JSON.stringify({
+                                conversationId,
+                                content,
+                                sender
+                            }));
+                        }).catch(reject);
                     });
-                });
+                } finally {
+                    clearTimeout(timeout);
+                    await subscriber.unsubscribe('message_received', onMessage);
+                }
             } catch (error) {
                 console.error('Error sending message:', error);
                 throw error;
@@ -178,6 +239,22 @@ export const MessagingResolvers = {
         },
     },
     Subscription: {
+        conversationDeleted: {
+            subscribe: async (_, { conversationId }, context: ApolloContext) => {
+                if (process.env.NODE_ENV !== 'development' || !context.user?.email ||
+                    !mongoose.isObjectIdOrHexString(conversationId)) throw new Error('Not authorized');
+
+                const room = await conversations.findOne({
+                    _id: new mongoose.Types.ObjectId(conversationId),
+                    participants: context.user.email
+                }, { projection: { _id: 1 } });
+                if (!room) throw new Error('Not authorized');
+
+                await listenForDeletions();
+                return messagingPubSub.asyncIterator([`CONVERSATION_DELETED.${conversationId.toLowerCase()}`]);
+            },
+            resolve: (event: { conversationDeleted: string }) => event.conversationDeleted
+        },
         messageReceived: {
             subscribe: (_, { conversationId }) => {
                 initializeRedisSubscription();

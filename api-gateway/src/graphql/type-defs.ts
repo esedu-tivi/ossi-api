@@ -1043,6 +1043,7 @@ const newLocal = `#graphql
     type Subscription {
         messageReceived(conversationId: ID!): Message!
         conversationUpdated(userId: ID!): Conversation!
+        conversationDeleted(conversationId: ID!): ID! @authenticated
     }
 
     type Message {
@@ -2554,6 +2555,7 @@ const newLocal = `#graphql
         createConversation(participantIds: [ID!]!): Conversation! @authenticated
         sendMessage(conversationId: ID!, content: String!): Message! @authenticated
         markMessageAsRead(messageId: ID!): Message! @authenticated
+        deleteConversation(conversationId: ID!): Boolean! @authenticated
 
         assignTeachingProject(userId: ID!, projectId: ID!): AssignTeachingProjectResponse @authenticatedAsTeacher
         unassignTeachingProject(userId: ID!, projectId: ID!): UnassignTeachingProjectResponse @authenticatedAsTeacher

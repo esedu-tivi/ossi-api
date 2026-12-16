@@ -55,6 +55,9 @@ const resolvers = {
         ...Workplace.Mutation,
         ...Internship.Mutation,
     },
+    Subscription: {
+        ...MessagingResolvers.Subscription,
+    },
     Qualification,
     QualificationTitle,
     QualificationUnitPart,
@@ -105,5 +108,5 @@ const server = new ApolloServer<ApolloContext>({ schema });
     }));
 })();
 
-export { graphqlRouter };
+export { graphqlRouter, schema };
 export default graphqlRouter
