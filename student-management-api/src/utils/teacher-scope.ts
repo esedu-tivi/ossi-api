@@ -11,8 +11,13 @@ const inFollowedTheme = (projectId: number) => [
     { teachingQualificationUnit: { some: { qualificationUnitParts: { some: { projects: { some: { qualificationProjectId: projectId } } } } } } },
 ];
 
-/** Teachers of a student's project. */
-export async function teachersOfStudentProject(studentId: number, projectId: number) {
+/**
+ * Teachers of a student's project. A mallioppilas's return reaches only the staff member who
+ * opened its view (`sampleOpenedBy`), not the real teachers.
+ */
+export async function teachersOfStudentProject(studentId: number, projectId: number, sampleOpenedBy?: number) {
+    const sample = await prisma.user.findUnique({ where: { id: studentId }, select: { isSample: true } });
+    if (sample?.isSample) return sampleOpenedBy ? [sampleOpenedBy] : [];
     const teachers = await prisma.teacher.findMany({
         where: {
             OR: [
