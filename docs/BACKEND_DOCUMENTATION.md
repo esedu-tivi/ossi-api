@@ -426,6 +426,9 @@ Core variables:
   - `SMTP_PORT`
   - `SMTP_USER`
   - `SMTP_PASS`
+- Feedback (Palaute → GitHub issues, optional):
+  - `GITHUB_FEEDBACK_TOKEN` (fine-grained token, Issues read/write on the repository)
+  - `GITHUB_FEEDBACK_REPO` (default `esedu-tivi/ossi2.0-front`)
 
 ## Development Workflow
 
