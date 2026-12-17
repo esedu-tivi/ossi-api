@@ -20,6 +20,7 @@ import { publishNotification } from "../redis.js";
 import { joinStartedTeam, startTeam, teamInclude, teamOut } from "../utils/project-teams.js";
 import type { RequestWithId } from "../types.js";
 import { logActivity } from "prisma-orm/activity";
+import { sameKindOfTeam, sampleStudentIds } from "../utils/sample-students.js";
 
 const router = express.Router();
 
@@ -70,7 +71,8 @@ router.get("/:id/teams", parseId, async (req: RequestWithId, res: Response, next
         const teams = await prisma.projectTeam.findMany({ where: { projectId: req.id }, include: teamInclude, orderBy: { createdAt: "asc" } });
         const own = student ? teams.find(t => t.members.some(m => m.studentId === student)) : undefined;
         // A student sees the teams they could join, and their own.
-        const shown = student ? teams.filter(t => t.id === own?.id || t.members.length < project.groupMax) : teams;
+        const sameKind = student ? sameKindOfTeam(await sampleStudentIds(), student) : () => true;
+        const shown = student ? teams.filter(t => t.id === own?.id || (t.members.length < project.groupMax && sameKind(t))) : teams;
         res.json({
             status: 200, success: true, groupMin: project.groupMin, groupMax: project.groupMax,
             myTeamId: own?.id ?? null, teams: shown.map(teamOut),
@@ -138,6 +140,7 @@ router.post("/:id/teams/:teamId/join", parseId, async (req: RequestWithId, res: 
         const team = await findTeam(req.id, teamId(req));
         if (await membershipOf(req.id, studentId)) throw new HttpError(400, "Olet jo ryhmässä.");
         if (team.members.length >= project.groupMax) throw new HttpError(400, "Ryhmä on täynnä.");
+        if (!sameKindOfTeam(await sampleStudentIds(), studentId)(team)) throw new HttpError(404, "Ryhmää ei löytynyt.");
         if (await prisma.assignedProjectsForStudent.findUnique({ where: { studentId_projectId: { studentId, projectId: req.id } }, select: { projectId: true } })) {
             throw new HttpError(400, "Olet jo aloittanut tämän projektin.");
         }

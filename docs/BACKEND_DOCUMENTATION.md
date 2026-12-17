@@ -70,6 +70,7 @@ Registered route groups (`student-management-api/src/app.ts`):
 - `/demos`
 - `/project-work`
 - `/external-services`
+- `/sample-students`
 
 Implementation files:
 
@@ -522,6 +523,24 @@ export APPLY_NGINX_CONF=1
 
 - `student-management-api` initializes qualification data from ePeruste if DB is empty (`student-management-api/src/index.ts`).
 - In test profile, migrations use `DATABASE_URL_TEST` via `docker-compose.test.yml`.
+
+## Mallioppilaat (sample students)
+
+Staff show OSSI from a student's side with three sample students, one per tutkintonimike
+(Ohjelmistokehittäjä, Tietoverkkoasentaja, IT-tukihenkilö; `utils/sample-students.ts`,
+`handlers/sample-students-router.ts`). They are `users.is_sample`, made when the list is first asked
+for (`GET /sample-students`) on the peruste in force, completing the whole qualification with the
+title and their mandatory units, in the group "Mallioppilaat". Their email is on the reserved
+`.invalid` domain and their Entra object id is random, so nobody can log in as one.
+
+- `POST /sample-students/:id/open` (any staff member) returns the student; the gateway
+  (`openSampleStudent`) signs a student token for it, valid 8 hours, with `sampleOpenedBy` = the
+  staff member. The front opens the view in a new tab whose sessionStorage holds that token.
+- `POST /sample-students/:id/reset` (admins) removes everything the student has done and sets the
+  initial state again.
+- They show in the teachers' lists (marked "Malli"), so a review can be shown too. They are left
+  out of the advisor alerts, a return notifies only `sampleOpenedBy`, they see and join only each
+  other's group work teams, and `sendMail` drops `.invalid` addresses.
 
 ## External services
 

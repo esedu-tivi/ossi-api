@@ -780,6 +780,8 @@ const newLocal = `#graphql
         advisor: PersonName
         "The student's units done by their osaamiset: all acknowledged, or the whole unit acknowledged."
         completedQualificationUnitIds: [ID!]
+        "A mallioppilas: a sample student for showing OSSI, not a real student."
+        isSample: Boolean
     }
 
     type StudentForInternship {
@@ -2160,6 +2162,43 @@ const newLocal = `#graphql
         url: String
     }
 
+    "A mallioppilas: a sample student whose view staff open to show OSSI. Nobody logs in as one."
+    type SampleStudent {
+        id: ID!
+        firstName: String!
+        lastName: String!
+        titleName: String
+        groupName: String
+        unitCount: Int!
+        projectCount: Int!
+        returnedCount: Int!
+        acceptedCount: Int!
+    }
+
+    type SampleStudentsResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        students: [SampleStudent!]
+    }
+
+    "A session in a mallioppilas's view: its student token, for a browser tab of its own."
+    type SampleStudentSessionResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        token: String
+        email: String
+        firstName: String
+        lastName: String
+    }
+
+    type SampleStudentResetResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+    }
+
     type ProjectWorkResponse {
         success: Boolean!
         status: Int!
@@ -2422,6 +2461,8 @@ const newLocal = `#graphql
         allExternalServices: ExternalServicesResponse! @authenticatedAsTeacher
         "Admins: what a service needs for checking OSSI's launch tokens."
         externalServiceSetup: ExternalServiceSetupResponse! @authenticatedAsTeacher
+        "Staff: the mallioppilaat."
+        sampleStudents: SampleStudentsResponse! @authenticatedAsTeacher
         "The students whose vastuuohjaaja the teacher is."
         myAdvisees: AdviseesResponse! @authenticatedAsTeacher
         "Ohjeet the user may see: students those for all; by category and title."
@@ -2527,6 +2568,10 @@ const newLocal = `#graphql
         addExternalService(service: ExternalServiceInput!): ExternalServiceResponse! @authenticatedAsTeacher
         updateExternalService(id: ID!, service: ExternalServiceInput!): ExternalServiceResponse! @authenticatedAsTeacher
         removeExternalService(id: ID!): ExternalServiceResponse! @authenticatedAsTeacher
+        "Staff: a session in a mallioppilas's student view."
+        openSampleStudent(id: ID!): SampleStudentSessionResponse! @authenticatedAsTeacher
+        "Admins: a mallioppilas back to its initial state."
+        resetSampleStudent(id: ID!): SampleStudentResetResponse! @authenticatedAsTeacher
         "The user's own profile: the fields given are saved."
         updateProfile(profile: UserProfileInput!): UserProfileResponse! @authenticated
         "Sets a student's vastuuohjaaja (an approved staff member); null removes."

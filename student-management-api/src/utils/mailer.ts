@@ -24,6 +24,8 @@ export const isMailConfigured = () => Boolean(process.env.SMTP_HOST);
 
 /** Sends the mail; false when email is not configured or there is no recipient. */
 export const sendMail: SendMail = async mail => {
+    // The reserved .invalid domain (e.g. the mallioppilaat) never gets mail.
+    mail = { ...mail, to: mail.to.filter(address => !address.trim().toLowerCase().endsWith(".invalid")) };
     if (!isMailConfigured() || mail.to.length === 0) return false;
     if (!transporter) {
         const port = Number(process.env.SMTP_PORT || 25);

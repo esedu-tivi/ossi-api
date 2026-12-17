@@ -288,6 +288,7 @@ const studySchedule = async (_, args: { studentId: string }, context) =>
 
 const externalServices = async (_, __, context) => await context.dataSources.studentManagementAPI.getExternalServices();
 const allExternalServices = async (_, __, context) => await context.dataSources.studentManagementAPI.getAllExternalServices();
+const sampleStudents = async (_, __, context) => await context.dataSources.studentManagementAPI.getSampleStudents();
 const externalServiceSetup = async (_, __, context) => await context.dataSources.studentManagementAPI.getExternalServiceSetup();
 
 const projectWork = async (_, args: { groupId?: string | null; projectId?: string | null }, context) =>
@@ -320,6 +321,7 @@ export const Query = {
     projectWork,
     externalServices,
     allExternalServices,
+    sampleStudents,
     externalServiceSetup,
     myAdvisees,
     me,

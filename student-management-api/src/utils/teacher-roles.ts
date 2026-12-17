@@ -42,6 +42,8 @@ export const TEACHER_ROLE_RULES: Rule[] = [
     { methods: ["POST"], path: /^\/external-services\/[^/]+\/launch$/, roles: ALL },
     { methods: ["GET", ...WRITE], path: /^\/external-services\/(all|setup)$/, roles: ADMIN },
     { methods: WRITE, path: /^\/external-services(\/|$)/, roles: ADMIN },
+    { methods: ["POST"], path: /^\/sample-students\/\d+\/open$/, roles: ALL },
+    { methods: WRITE, path: /^\/sample-students(\/|$)/, roles: ADMIN },
     // HOKS: the student's qualification title and units.
     { methods: WRITE, path: /^\/students\/\d+\/(qualification_title|qualification_completion|assigned_qualification_units)(\/|$)/, roles: ALL },
     // A student's vastuuohjaaja, absence limit and HOKS discussions, as the HOKS.

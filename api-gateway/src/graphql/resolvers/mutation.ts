@@ -1,4 +1,5 @@
 import axios from "axios"
+import jwt from "jsonwebtoken"
 import { config } from "../../config.js"
 
 const login = async (parent, args, context, info) => {
@@ -28,6 +29,22 @@ const launchExternalService = async (_, args, context) => await context.dataSour
 const addExternalService = async (_, args, context) => await context.dataSources.studentManagementAPI.addExternalService(args.service);
 const updateExternalService = async (_, args, context) => await context.dataSources.studentManagementAPI.updateExternalService(args.id, args.service);
 const removeExternalService = async (_, args, context) => await context.dataSources.studentManagementAPI.removeExternalService(args.id);
+
+// A mallioppilas's student view: the student management API checks the staff member and the
+// student, and the gateway signs a student token for it like the auth API does at login, with
+// the staff member who opened it (sampleOpenedBy). It lives one working day.
+const openSampleStudent = async (_, args, context) => {
+    const result = await context.dataSources.studentManagementAPI.openSampleStudent(args.id);
+    if (!result?.success || !result.student) return result;
+    const student = result.student;
+    const token = jwt.sign({
+        id: student.id, oid: student.oid, email: student.email, isSetUp: true,
+        type: "STUDENT", scope: "STUDENT", archived: false, teacherRole: null,
+        sampleOpenedBy: result.openedBy,
+    }, config.JWT_SECRET_KEY, { expiresIn: "8h" });
+    return { status: 200, success: true, token, email: student.email, firstName: student.firstName, lastName: student.lastName };
+};
+const resetSampleStudent = async (_, args, context) => await context.dataSources.studentManagementAPI.resetSampleStudent(args.id);
 
 const setStudentQualificationCompletion = async (parent, args, context) =>
     await context.dataSources.studentManagementAPI.setStudentQualificationCompletion(args.studentId, args.qualificationCompletion);
@@ -390,6 +407,8 @@ export const Mutation = {
     setStudentQualificationTitle,
     setStudentQualificationCompletion,
     launchExternalService,
+    openSampleStudent,
+    resetSampleStudent,
     addExternalService,
     updateExternalService,
     removeExternalService,

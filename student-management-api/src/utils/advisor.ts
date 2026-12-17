@@ -50,7 +50,8 @@ export interface AdvisorDeps {
 /** Creates the alerts due now. Returns how many. */
 export async function createAdvisorAlerts(now = new Date()) {
     const students = await prisma.student.findMany({
-        where: { advisorId: { not: null }, users: { archived: { not: true } } },
+        // Mallioppilaat (utils/sample-students.ts) are never alerted of.
+        where: { advisorId: { not: null }, users: { archived: { not: true }, isSample: false } },
         select: {
             userId: true, advisorId: true, advisorAssignedAt: true, inactivityAlertDays: true,
             users: { select: { lastLoginAt: true } },
