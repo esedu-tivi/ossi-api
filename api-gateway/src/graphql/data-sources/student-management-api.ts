@@ -913,6 +913,18 @@ class StudentManagementAPI extends RESTDataSource {
         return this.delete(this.baseURL + `/external-services/${encodeURIComponent(id)}`)
     }
 
+    async getSampleStudents() {
+        return this.get(this.baseURL + `/sample-students`)
+    }
+
+    async openSampleStudent(id: string) {
+        return this.post(this.baseURL + `/sample-students/${encodeURIComponent(id)}/open`)
+    }
+
+    async resetSampleStudent(id: string) {
+        return this.post(this.baseURL + `/sample-students/${encodeURIComponent(id)}/reset`)
+    }
+
     async getDemos(done?: boolean) {
         return this.get(this.baseURL + `/demos`, { params: done ? { done: "1" } : {} })
     }

@@ -896,7 +896,7 @@ router.put("/updateStudentProject", async (req: RequestWithUpdateStudentProjectB
         }
 
         if (changesStatus && nextStatus === "RETURNED") {
-            const teacherIds = await teachersOfStudentProject(parsedStudentId, parsedProjectId)
+            const teacherIds = await teachersOfStudentProject(parsedStudentId, parsedProjectId, requester?.sampleOpenedBy)
             publishNotification({
                 recipients: teacherIds,
                 notification: {

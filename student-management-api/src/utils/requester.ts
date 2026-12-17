@@ -13,6 +13,8 @@ export interface Requester {
     type: string
     /** A job supervisor's session (harjoittelujakso). */
     sessionId?: string
+    /** In a mallioppilas's view: the staff member who opened it (utils/sample-students.ts). */
+    sampleOpenedBy?: number
 }
 
 export function getRequester(req: Request): Requester | null {
@@ -24,6 +26,7 @@ export function getRequester(req: Request): Requester | null {
     }
     const requester: Requester = { id: Number(payload.id), type: String(payload.type) };
     if (typeof payload.sessionId === "string") requester.sessionId = payload.sessionId;
+    if (typeof payload.sampleOpenedBy === "number") requester.sampleOpenedBy = payload.sampleOpenedBy;
     return requester;
 }
 

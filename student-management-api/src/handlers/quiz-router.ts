@@ -157,7 +157,7 @@ router.post("/:id/quiz/attempts", parseId, async (req: RequestWithId, res: Respo
 
         if (attempt.awaitingReview) {
             publishNotification({
-                recipients: await teachersOfStudentProject(requester.id, req.id),
+                recipients: await teachersOfStudentProject(requester.id, req.id, requester.sampleOpenedBy),
                 notification: { type: "ProjectReturn", projectId: req.id, returnerStudentId: requester.id },
             });
         }

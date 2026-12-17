@@ -391,6 +391,8 @@ model User {
   archived                Boolean?                          @default(false)
   oid                     String                            @unique @db.Uuid
   isSetUp                 Boolean                           @default(false) @map("is_set_up")
+  /// A mallioppilas: staff open its student view to show OSSI; nobody can log in as it.
+  isSample                Boolean                           @default(false) @map("is_sample")
   jobSupervisors          JobSupervisor?
   students                Student?
   teachers                Teacher?
