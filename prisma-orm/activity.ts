@@ -42,6 +42,9 @@ export const ACTIVITY_ACTIONS = [
     // Mallioppilaat (sample students)
     "SAMPLE_STUDENT_OPEN",
     "SAMPLE_STUDENT_RESET",
+    // Palaute (feedback)
+    "FEEDBACK_ISSUE",
+    "FEEDBACK_CLOSE",
     "ADVISOR_SET",
     "ADVISOR_INACTIVITY_DAYS",
     "HOKS_DISCUSSION_ADD",

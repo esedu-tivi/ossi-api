@@ -21,6 +21,7 @@ OSSI tallentaa toimintalokiin, kuka teki mitä ja milloin (#93). Lokin avulla n�
 | `HOKS_COMPLETION_CHANGE` | SMA | suoritustapa (koko tutkinto ↔ tutkinnon osia): `from`, `to` |
 | `EXTERNAL_SERVICE_ADD`, `EXTERNAL_SERVICE_UPDATE`, `EXTERNAL_SERVICE_REMOVE` | SMA | palvelun tunniste ja nimi |
 | `SAMPLE_STUDENT_OPEN`, `SAMPLE_STUDENT_RESET` | SMA | – (kohde = mallioppilas, tekijä = henkilökunnan jäsen) |
+| `FEEDBACK_ISSUE`, `FEEDBACK_CLOSE` | SMA | `feedbackId`, `issueUrl`; pääkäyttäjä teki palautteesta GitHub-issuen tai merkitsi sen käsitellyksi |
 | `STAFF_APPROVE`, `STAFF_ROLE_CHANGE`, `STAFF_ARCHIVE`, `STAFF_RESTORE` | SMA | vanha ja uusi rooli |
 | `PROJECT_VIEW`, `THEME_VIEW` | front (`logView`) | ei lisätietoja; sama näkymä kirjataan enintään kerran minuutissa |
 | `INTERNSHIP_VIEW` | SMA | `internshipId`; työpaikkaohjaaja avasi opiskelijan harjoittelujakson, enintään kerran minuutissa |

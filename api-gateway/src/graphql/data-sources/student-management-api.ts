@@ -925,6 +925,30 @@ class StudentManagementAPI extends RESTDataSource {
         return this.post(this.baseURL + `/sample-students/${encodeURIComponent(id)}/reset`)
     }
 
+    async getMyFeedback() {
+        return this.get(this.baseURL + `/feedback/mine`)
+    }
+
+    async getFeedback() {
+        return this.get(this.baseURL + `/feedback`)
+    }
+
+    async sendFeedback(feedback) {
+        return this.post(this.baseURL + `/feedback`, { body: feedback })
+    }
+
+    async createFeedbackIssue(id: string, issue: { title: string, body: string }) {
+        return this.post(this.baseURL + `/feedback/${encodeURIComponent(id)}/issue`, { body: issue })
+    }
+
+    async closeFeedback(id: string, issueUrl?: string | null) {
+        return this.post(this.baseURL + `/feedback/${encodeURIComponent(id)}/close`, { body: { issueUrl } })
+    }
+
+    async reopenFeedback(id: string) {
+        return this.post(this.baseURL + `/feedback/${encodeURIComponent(id)}/reopen`)
+    }
+
     async getDemos(done?: boolean) {
         return this.get(this.baseURL + `/demos`, { params: done ? { done: "1" } : {} })
     }

@@ -412,6 +412,8 @@ model User {
   studySchedulesUpdated   StudySchedule[]                   @relation("StudyScheduleUpdater")
   schoolHolidaysUpdated   SchoolHoliday[]                   @relation("SchoolHolidayUpdater")
   externalServicesUpdated ExternalService[]                 @relation("ExternalServiceUpdater")
+  feedbackSent            Feedback[]                        @relation("FeedbackSender")
+  feedbackHandled         Feedback[]                        @relation("FeedbackHandler")
 
   @@map("users")
 }
@@ -988,4 +990,48 @@ model SigningKey {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("signing_keys")
+}
+
+enum FeedbackKind {
+  BUG
+  IDEA
+  OTHER
+
+  @@map("feedback_kind")
+}
+
+enum FeedbackStatus {
+  /// Waits for an admin.
+  NEW
+  /// An admin made a GitHub issue of it (issueNumber, issueUrl).
+  ISSUE_CREATED
+  /// An admin handled it without an issue.
+  CLOSED
+
+  @@map("feedback_status")
+}
+
+/// Feedback and bug reports sent by any user. The repositories are public, so the sender and the
+/// text stay in OSSI: an admin makes a GitHub issue of it, without the sender, after reading it.
+model Feedback {
+  id           Int            @id @default(autoincrement())
+  kind         FeedbackKind
+  title        String         @db.VarChar(200)
+  description  String
+  /// The page the user was on, e.g. /teacherprojects/12.
+  pagePath     String?        @map("page_path") @db.VarChar(500)
+  /// The browser, for bugs.
+  userAgent    String?        @map("user_agent") @db.VarChar(500)
+  status       FeedbackStatus @default(NEW)
+  senderId     Int?           @map("sender_id")
+  sender       User?          @relation("FeedbackSender", fields: [senderId], references: [id], onDelete: SetNull)
+  issueNumber  Int?           @map("issue_number")
+  issueUrl     String?        @map("issue_url") @db.VarChar(500)
+  handledById  Int?           @map("handled_by_id")
+  handledBy    User?          @relation("FeedbackHandler", fields: [handledById], references: [id], onDelete: SetNull)
+  handledAt    DateTime?      @map("handled_at") @db.Timestamptz(6)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@map("feedback")
 }

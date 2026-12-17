@@ -46,6 +46,11 @@ const openSampleStudent = async (_, args, context) => {
 };
 const resetSampleStudent = async (_, args, context) => await context.dataSources.studentManagementAPI.resetSampleStudent(args.id);
 
+const sendFeedback = async (_, args, context) => await context.dataSources.studentManagementAPI.sendFeedback(args.feedback);
+const createFeedbackIssue = async (_, args, context) => await context.dataSources.studentManagementAPI.createFeedbackIssue(args.id, { title: args.title, body: args.body });
+const closeFeedback = async (_, args, context) => await context.dataSources.studentManagementAPI.closeFeedback(args.id, args.issueUrl);
+const reopenFeedback = async (_, args, context) => await context.dataSources.studentManagementAPI.reopenFeedback(args.id);
+
 const setStudentQualificationCompletion = async (parent, args, context) =>
     await context.dataSources.studentManagementAPI.setStudentQualificationCompletion(args.studentId, args.qualificationCompletion);
 
@@ -409,6 +414,10 @@ export const Mutation = {
     launchExternalService,
     openSampleStudent,
     resetSampleStudent,
+    sendFeedback,
+    createFeedbackIssue,
+    closeFeedback,
+    reopenFeedback,
     addExternalService,
     updateExternalService,
     removeExternalService,

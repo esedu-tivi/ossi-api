@@ -36,6 +36,7 @@ import { DemosRouter } from './handlers/demos-router.js';
 import { ProjectWorkRouter } from './handlers/project-work-router.js';
 import { ExternalServicesRouter } from './handlers/external-services-router.js';
 import { SampleStudentsRouter } from './handlers/sample-students-router.js';
+import { FeedbackRouter } from './handlers/feedback-router.js';
 
 const app = express();
 
@@ -66,6 +67,7 @@ app.use("/demos", DemosRouter);
 app.use("/project-work", ProjectWorkRouter);
 app.use("/external-services", ExternalServicesRouter);
 app.use("/sample-students", SampleStudentsRouter);
+app.use("/feedback", FeedbackRouter);
 app.use("/qualification/projects/tags", ProjectTagsRouter)
 app.use("/qualification/projects", QuizRouter);
 app.use("/qualification/projects", ExternalManageRouter);
