@@ -1266,7 +1266,21 @@ const newLocal = `#graphql
         time: DateTime!
     }
 
-    union Notification = ProjectReturnNotification | ProjectUpdateNotification | ProjectStatusChangeNotification | NewUserNotification | DiaryCommentNotification | CurriculumUpdateNotification | AdvisorAlertNotification
+    "Palaute: new feedback (for admins), or the sender's feedback was handled (issueUrl when an issue was made)."
+    type FeedbackNotification {
+        id: ID!
+        "NEW (for admins) or HANDLED (for the sender)"
+        event: String!
+        feedbackId: ID!
+        "BUG, IDEA or OTHER"
+        feedbackKind: String
+        message: String!
+        issueUrl: String
+        hasBeenRead: Boolean!
+        time: DateTime!
+    }
+
+    union Notification = ProjectReturnNotification | ProjectUpdateNotification | ProjectStatusChangeNotification | NewUserNotification | DiaryCommentNotification | CurriculumUpdateNotification | AdvisorAlertNotification | FeedbackNotification
 
     #--- End of Unions
 
@@ -2162,6 +2176,62 @@ const newLocal = `#graphql
         url: String
     }
 
+    "Palaute: feedback or a bug report from a user. An admin makes a GitHub issue of it, without the sender."
+    type Feedback {
+        id: ID!
+        "BUG, IDEA or OTHER"
+        kind: String!
+        title: String!
+        description: String!
+        "The page the user was on."
+        pagePath: String
+        userAgent: String
+        "NEW, ISSUE_CREATED or CLOSED"
+        status: String!
+        issueNumber: Int
+        issueUrl: String
+        handledAt: DateTime
+        createdAt: DateTime!
+        "Only for admins."
+        sender: FeedbackUser
+        "Only for admins."
+        handledBy: FeedbackUser
+    }
+
+    type FeedbackUser {
+        id: ID!
+        firstName: String!
+        lastName: String!
+        "STUDENT or TEACHER"
+        scope: String
+    }
+
+    input FeedbackInput {
+        kind: String!
+        title: String!
+        description: String!
+        pagePath: String
+        userAgent: String
+    }
+
+    type FeedbackListResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        feedback: [Feedback!]
+        "owner/name of the repository the issues go to."
+        repo: String
+        "Issues are made by OSSI (GITHUB_FEEDBACK_TOKEN); otherwise the admin makes them in GitHub."
+        githubConfigured: Boolean
+    }
+
+    type FeedbackResponse {
+        success: Boolean!
+        status: Int!
+        message: String
+        feedback: Feedback
+    }
+
     "A mallioppilas: a sample student whose view staff open to show OSSI. Nobody logs in as one."
     type SampleStudent {
         id: ID!
@@ -2463,6 +2533,10 @@ const newLocal = `#graphql
         externalServiceSetup: ExternalServiceSetupResponse! @authenticatedAsTeacher
         "Staff: the mallioppilaat."
         sampleStudents: SampleStudentsResponse! @authenticatedAsTeacher
+        "Palaute: the user's own feedback."
+        myFeedback: FeedbackListResponse! @authenticated
+        "Palaute: all feedback, for admins."
+        feedback: FeedbackListResponse! @authenticatedAsTeacher
         "The students whose vastuuohjaaja the teacher is."
         myAdvisees: AdviseesResponse! @authenticatedAsTeacher
         "Ohjeet the user may see: students those for all; by category and title."
@@ -2572,6 +2646,14 @@ const newLocal = `#graphql
         openSampleStudent(id: ID!): SampleStudentSessionResponse! @authenticatedAsTeacher
         "Admins: a mallioppilas back to its initial state."
         resetSampleStudent(id: ID!): SampleStudentResetResponse! @authenticatedAsTeacher
+        "Palaute: any user sends feedback or a bug report."
+        sendFeedback(feedback: FeedbackInput!): FeedbackResponse! @authenticated
+        "Palaute, admins: make a GitHub issue of the feedback with this title and text."
+        createFeedbackIssue(id: ID!, title: String!, body: String!): FeedbackResponse! @authenticatedAsTeacher
+        "Palaute, admins: handled, with the address of an issue made in GitHub or without."
+        closeFeedback(id: ID!, issueUrl: String): FeedbackResponse! @authenticatedAsTeacher
+        "Palaute, admins: back to new."
+        reopenFeedback(id: ID!): FeedbackResponse! @authenticatedAsTeacher
         "The user's own profile: the fields given are saved."
         updateProfile(profile: UserProfileInput!): UserProfileResponse! @authenticated
         "Sets a student's vastuuohjaaja (an approved staff member); null removes."
